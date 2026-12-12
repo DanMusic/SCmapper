@@ -1,8 +1,8 @@
 SCmapper release notes
 ======================
 
-1.0.1
------
+1.0.1 - 12 December 2026
+----------------------------
 Fixes from an independent code review. No new features.
 - A map file can no longer make the app load a plugin from outside the VST3 folders.
 - A malformed moduleinfo.json in a third-party plugin can no longer crash the app at start-up.
@@ -16,6 +16,6 @@ Fixes from an independent code review. No new features.
 - The JSON error message shows at most about 200 characters of a very long line.
 - "Plugin defaults" on a SCMap_ file now shows the normal "not available" message.
 
-1.0
----
+1.0 - 1 December 2026
+-----------------------
 First public release.
