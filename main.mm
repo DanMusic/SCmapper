@@ -3537,7 +3537,8 @@ static NSWindow* sAboutWindow = nil;
     NSString* txt = @"SCmapper makes map files for Softube Console 1 from VST3 plugins. Free software under the MIT License.\n\n"
                     @"SCmapper is not made by or affiliated with Softube. Softube and Console 1 are trademarks of Softube AB.\n\n"
                     @"Uses the Steinberg VST 3 SDK (MIT License, Copyright (c) 2026 Steinberg Media Technologies GmbH).\n"
-                    @"VST is a registered trademark of Steinberg Media Technologies GmbH.";
+                    @"VST is a registered trademark of Steinberg Media Technologies GmbH.\n"
+                    @"Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.";
     NSDictionary* at = @{ NSFontAttributeName: [NSFont systemFontOfSize:12], NSForegroundColorAttributeName: [NSColor secondaryLabelColor],
                           NSParagraphStyleAttributeName: ps };
     NSAttributedString* credits = [[NSAttributedString alloc] initWithString:txt attributes:at];

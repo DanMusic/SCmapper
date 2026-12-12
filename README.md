@@ -40,4 +40,5 @@ SCmapper is released under the MIT License (see `LICENSE`), Copyright (c) 2026 D
 It uses the Steinberg VST 3 SDK, which is also MIT licensed (see `THIRD_PARTY_NOTICES.txt`).
 
 Softube and Console 1 are trademarks of Softube AB. VST is a registered trademark of Steinberg Media Technologies GmbH.
+Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
 These names are used only to say what SCmapper works with.

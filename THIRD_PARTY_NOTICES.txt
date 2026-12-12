@@ -26,3 +26,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
+
+Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
