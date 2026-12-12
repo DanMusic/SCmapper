@@ -1,0 +1,21 @@
+SCmapper release notes
+======================
+
+1.0.1
+-----
+Fixes from an independent code review. No new features.
+- A map file can no longer make the app load a plugin from outside the VST3 folders.
+- A malformed moduleinfo.json in a third-party plugin can no longer crash the app at start-up.
+- Check folder / Check one file no longer change the unsaved state of the open map.
+- Unknown lines in a map file can no longer produce a duplicate key on Save.
+- Fix commas and the Fix editor do not change a file if its backup copy could not be made.
+  Save makes a backup of the old file even if that file is not valid UTF-8.
+- Closing the main window now quits the app even if the plugin GUI or About window is open.
+- Numbers are always written and read with a dot, whatever the system language or the plugin does.
+- Text without valid UTF-8 can no longer crash the app.
+- The JSON error message shows at most about 200 characters of a very long line.
+- "Plugin defaults" on a SCMap_ file now shows the normal "not available" message.
+
+1.0
+---
+First public release.

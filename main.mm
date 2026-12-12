@@ -197,10 +197,22 @@ static bool setValueForDisplayInvalid(const std::string& v) {      // empty, or 
     if (v.empty()) return false;
     const char* b = v.c_str();
     if (!((b[0] >= '0' && b[0] <= '9') || b[0] == '.')) return true;      // a text, true, null ...
-    char* e = nullptr;
-    const double d = strtod(b, &e);
-    if (e == b || *e != '\0') return true;
-    if (d < 0.0 || d > 1.0) return true;
+    {   // review43: own parser (digits and at most one dot), so the result does not depend on the locale
+        int dots = 0, digits = 0;
+        for (const char* q = b; *q; ++q) {
+            if (*q == '.') ++dots;
+            else if (*q >= '0' && *q <= '9') ++digits;
+            else return true;
+        }
+        if (dots > 1 || digits == 0) return true;
+        const size_t dp = v.find('.');
+        const std::string ip = dp == std::string::npos ? v : v.substr(0, dp);
+        const std::string fp = dp == std::string::npos ? std::string() : v.substr(dp + 1);
+        const size_t nz = ip.find_first_not_of('0');
+        if (nz != std::string::npos) {                       // the part before the dot is not 0: only exactly 1 (or 1.0) is allowed
+            if (ip.substr(nz) != "1" || fp.find_first_not_of('0') != std::string::npos) return true;
+        }
+    }
     const size_t dot = v.find('.');
     return dot != std::string::npos && v.size() - dot - 1 > 1;            // 0.25 has two decimals: not allowed
 }
@@ -472,7 +484,7 @@ static std::string utf8(const Steinberg::Vst::TChar* s) {
     size_t n = 0;
     while (n < 128 && s[n]) ++n;
     NSString* ns = [NSString stringWithCharacters:(const unichar*)s length:n];
-    return ns ? std::string(ns.UTF8String) : std::string();
+    return ns ? toStd(ns) : std::string();
 }
 
 static std::string esc(const std::string& s) {
@@ -493,9 +505,8 @@ static std::string esc(const std::string& s) {
 }
 
 static std::string num(double v) {
-    char b[64];
-    snprintf(b, sizeof b, "%.6f", v);
-    std::string s = b;
+    if (!(v >= -1e300 && v <= 1e300)) v = 0.0;   // review43: no nan/inf in the JSON
+    std::string s = toStd([NSString stringWithFormat:@"%.6f", v]);   // locale independent
     while (s.size() > 1 && s.back() == '0' && s[s.size() - 2] != '.') s.pop_back();
     return s;
 }
@@ -705,10 +716,13 @@ typedef std::vector<std::pair<std::string, std::string>> Items;   // key, text o
 static std::string joinMembers(const std::string& indent, const Items& items,
                                const std::vector<Extra>& extras, const std::string& fallbackBefore) {
     std::vector<std::string> lines;
-    auto addExtra = [&](const Extra& x) { lines.push_back(indent + "\"" + x.key + "\": " + x.raw); };
     auto have = [&](const std::string& k) {
         for (const auto& it : items) if (it.first == k) return true;
         return false;
+    };
+    auto addExtra = [&](const Extra& x) {
+        if (have(x.key)) return;   // review43: the written value wins, never a duplicate key
+        lines.push_back(indent + "\"" + x.key + "\": " + x.raw);
     };
     for (const Extra& x : extras) if (x.after.empty()) addExtra(x);
     bool orphansDone = false;
@@ -832,7 +846,10 @@ static std::string jsonLineDetail(NSData* data, size_t pos, const std::string& h
     for (size_t i = 0; i < pos; ++i) if (b[i] == '\n') { ++line; ls = i + 1; }
     size_t le = ls;
     while (le < n && b[le] != '\n' && b[le] != '\r') ++le;
-    return head + " Line " + std::to_string(line) + ", column " + std::to_string(pos - ls + 1) + ":\n\n" + std::string(b + ls, le - ls);
+    size_t from = ls, to = le;   // review43: show at most about 200 characters around the column
+    if (to - from > 200) { from = pos > 100 ? std::max(ls, pos - 100) : ls; to = std::min(le, from + 200); }
+    return head + " Line " + std::to_string(line) + ", column " + std::to_string(pos - ls + 1) + ":\n\n" +
+           (from > ls ? "..." : "") + std::string(b + from, to - from) + (to < le ? "..." : "");
 }
 
 // A readable description of where (line/column and the text of the line) a JSON file is invalid
@@ -848,8 +865,10 @@ static std::string jsonErrorDetail(NSData* data, NSError* jerr) {
         for (size_t i = 0; i < pos; ++i) if (b[i] == '\n') { ++line; ls = i + 1; }
         size_t le = ls;
         while (le < n && b[le] != '\n' && b[le] != '\r') ++le;
+        size_t from = ls, to = le;   // review43: at most about 200 characters around the column
+        if (to - from > 200) { from = pos > 100 ? std::max(ls, pos - 100) : ls; to = std::min(le, from + 200); }
         out += " The problem is at line " + std::to_string(line) + ", column " + std::to_string(pos - ls + 1) + ":\n\n" +
-               std::string(b + ls, le - ls);
+               (from > ls ? "..." : "") + std::string(b + from, to - from) + (to < le ? "..." : "");
         out += "\n\nTip: a comma after the last item of a list or object, or a missing comma between items, is the most common cause. "
                "Look at this line and the line just above it.";
     } else if ([dbg isKindOfClass:[NSString class]] && dbg.length) {
@@ -1078,7 +1097,9 @@ static std::vector<std::string> checkJsonFile(NSString* path) {
     NSString* fn = path.lastPathComponent;
     bool isSCFile = [fn hasPrefix:@"SCMap"];          // SCMap... files: paramId is not required
     gAllowMissingParamId = isSCFile;
+    const std::vector<Extra> savedTopExtras = gTopExtras;   // review43: parseJSONFile overwrites it
     bool parsedOk = parseJSONFile(path, es, err);
+    gTopExtras = savedTopExtras;
     gAllowMissingParamId = false;
     if (!parsedOk) { out.push_back(err); return out; }
 
@@ -1479,7 +1500,7 @@ static bool buildEntry(const VST3::Hosting::PluginFactory& factory,
 
 static bool listClasses(NSString* modulePath, std::vector<std::string>& names, std::string& err) {
     std::string modErr;
-    auto module = VST3::Hosting::Module::create(std::string(modulePath.UTF8String), modErr);
+    auto module = VST3::Hosting::Module::create(toStd(modulePath), modErr);
     if (!module) { err = "Could not load plugin: " + modErr; return false; }
     for (auto& ci : module->getFactory().classInfos())
         if (ci.category() == "Audio Module Class") names.push_back(ci.name());
@@ -1508,7 +1529,7 @@ static NSString* pluginNameWithSubfolder(NSString* modulePath) {
 
 static bool loadPlugin(NSString* modulePath, int classIndex, Entry& entry, std::string& err) {
     std::string modErr;
-    auto module = VST3::Hosting::Module::create(std::string(modulePath.UTF8String), modErr);
+    auto module = VST3::Hosting::Module::create(toStd(modulePath), modErr);
     if (!module) { err = "Could not load plugin: " + modErr; return false; }
     auto& factory = module->getFactory();
 
@@ -1733,7 +1754,7 @@ static void guiCloseSession(GuiSession* s) {
 // Which audio class inside this .vst3 has this pluginId? (-1 = none, or the file could not be loaded)
 static int findAudioClassIndex(NSString* modulePath, const std::string& pluginId) {
     std::string modErr;
-    auto module = VST3::Hosting::Module::create(std::string(modulePath.UTF8String), modErr);
+    auto module = VST3::Hosting::Module::create(toStd(modulePath), modErr);
     if (!module) return -1;
     int idx = -1;
     for (auto& ci : module->getFactory().classInfos()) {
@@ -1750,6 +1771,8 @@ static NSString* findPluginByName(const std::string& pluginName, const std::stri
     NSString* full = [NSString stringWithUTF8String:pluginName.c_str()];
     if (full.length == 0) return nil;
     NSString* leaf = [full lastPathComponent];
+    if ([leaf isEqualToString:@".."] || [leaf isEqualToString:@"."]) return nil;   // review43
+    if ([full isAbsolutePath] || [[full pathComponents] containsObject:@".."]) full = leaf;   // never leave the VST3 folders
     NSArray* roots = @[@"/Library/Audio/Plug-Ins/VST3", [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Audio/Plug-Ins/VST3"]];
     NSFileManager* fm = [NSFileManager defaultManager];
     NSMutableArray* cands = [NSMutableArray array];
@@ -2112,9 +2135,9 @@ static NSArray* scModuleInfo(NSString* bundle) {
     txt = [rx stringByReplacingMatchesInString:txt options:0 range:NSMakeRange(0, txt.length) withTemplate:@"$1"];
     id d = [NSJSONSerialization JSONObjectWithData:[txt dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     if (![d isKindOfClass:[NSDictionary class]]) return nil;
-    NSString* fv = [[[(NSDictionary*)d[@"Factory Info"] objectForKey:@"Vendor"] description] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
+    NSString* fv = [[([d[@"Factory Info"] isKindOfClass:[NSDictionary class]] ? [d[@"Factory Info"] objectForKey:@"Vendor"] : nil) description] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
     NSMutableArray* res = [NSMutableArray array];
-    for (id c in (NSArray*)d[@"Classes"]) {
+    for (id c in (NSArray*)([d[@"Classes"] isKindOfClass:[NSArray class]] ? d[@"Classes"] : nil)) {
         if (![c isKindOfClass:[NSDictionary class]]) continue;
         if (![[c objectForKey:@"Category"] isEqual:@"Audio Module Class"]) continue;
         NSString* v = [[c objectForKey:@"Vendor"] description];
@@ -2155,6 +2178,7 @@ static NSInteger scScanInstalled(void (^progress)(NSInteger i, NSInteger n, NSSt
     NSData* od = [NSData dataWithContentsOfFile:scInstalledFile()];
     if (od) oldRoot = [NSJSONSerialization JSONObjectWithData:od options:0 error:nil];
     NSDictionary* old = [oldRoot isKindOfClass:[NSDictionary class]] ? oldRoot[@"bundles"] : nil;
+    if (![old isKindOfClass:[NSDictionary class]]) old = nil;
     NSMutableDictionary* nw = [NSMutableDictionary dictionary];
     NSArray* bundles = scVst3Bundles();
     NSInteger total = 0;
@@ -3847,7 +3871,7 @@ static NSWindow* sAboutWindow = nil;
         NSString* bp = [backupRoot stringByAppendingPathComponent:rel];
         [fm createDirectoryAtPath:[bp stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
         [fm removeItemAtPath:bp error:nil];
-        [fm copyItemAtPath:path toPath:bp error:nil];
+        if (![fm copyItemAtPath:path toPath:bp error:nil]) { [failed addObject:rel]; continue; }   // review43: no backup, no change
         NSError* werr = nil;
         if (![nt writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&werr]) { [failed addObject:rel]; continue; }
         removedTotal += n;
@@ -4320,7 +4344,10 @@ static NSWindow* sAboutWindow = nil;
             NSString* bp = [backupRoot stringByAppendingPathComponent:rel];
             [fm createDirectoryAtPath:[bp stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
             [fm removeItemAtPath:bp error:nil];
-            [fm copyItemAtPath:path toPath:bp error:nil];
+            if (![fm copyItemAtPath:path toPath:bp error:nil]) {   // review43: no backup, no change
+                note = @"A backup copy could not be made, so the file was not changed.\n\n";
+                continue;
+            }
             [backedUp addObject:fkey];
         }
         NSError* werr = nil;
@@ -4529,7 +4556,8 @@ static NSWindow* sAboutWindow = nil;
 - (BOOL)windowShouldClose:(NSWindow*)sender {
     if (sender != _window) return YES;
     if (![self confirmQuitWithUnsaved]) return NO;
-    _quitConfirmed = YES;                                       // the app quits when the last window closes: do not ask twice
+    _quitConfirmed = YES;                                       // do not ask twice
+    dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });   // review43: also closes the GUI / About windows
     return YES;
 }
 
@@ -4997,6 +5025,7 @@ static NSWindow* sAboutWindow = nil;
         const NSModalResponse r = [a runModal];
         if (r == NSAlertThirdButtonReturn) return;
         if (r == NSAlertFirstButtonReturn) {
+            if ([self refuseSoftubeFile]) return;   // review43
             if (![self ensureGuiPlugin]) return;
             Entry pe;
             std::string err;
@@ -5739,7 +5768,7 @@ static NSWindow* sAboutWindow = nil;
     h->onResize = [ws](int w, int hh) { [ws guiResizeToWidth:w height:hh]; };
 
     std::string err;
-    GuiSession* s = guiOpenSession(std::string(_pluginPath.UTF8String), _pluginClass, h, err);
+    GuiSession* s = guiOpenSession(toStd(_pluginPath), _pluginClass, h, err);
     if (!s) {
         h->alive->store(false);
         h->release();
@@ -6015,7 +6044,7 @@ static NSWindow* sAboutWindow = nil;
     for (SCKnobView* k in _learnButtons) {
         NSString* act = _learnShift ? k.shiftName : k.name;               // with Shift on, the same place is the shift function
         if (!act.length) { k.idText = @""; k.state = 3; k.onClick = k.onClick; continue; }   // nothing on this place in shift mode
-        const std::string nm = std::string(act.UTF8String);
+        const std::string nm = toStd(act);
         long long usedId = -1;
         bool used = false;
         for (const Param* q : allParams(_entries[_cur])) {
@@ -6056,7 +6085,7 @@ static NSWindow* sAboutWindow = nil;
 
 - (void)learnPickName:(NSString*)nms option:(BOOL)option {
     if (_entries.empty() || !nms.length) return;
-    const std::string nm = std::string(nms.UTF8String);
+    const std::string nm = toStd(nms);
     if (option) {                                                          // Option-click clears the choice
         Entry& e = _entries[_cur];
         BOOL any = NO;
@@ -6089,7 +6118,7 @@ static NSWindow* sAboutWindow = nil;
         [self setStatusText:@"LEARN: that parameter is hidden by \"last id\". Move another control."];
         return NO;
     }
-    const std::string nm = std::string(_learnArmed.UTF8String);
+    const std::string nm = toStd(_learnArmed);
     for (Param& q : e.params) if (q.mapsTo == nm) q.mapsTo.clear();       // a choice can only be used once: it moves here
     if (e.fake.mapsTo == nm) e.fake.mapsTo.clear();
     e.params[idx].mapsTo = nm;
@@ -7465,7 +7494,8 @@ static NSWindow* sAboutWindow = nil;
     {   // the version on disk is kept before it is overwritten
         NSString* oldText = [NSString stringWithContentsOfFile:target encoding:NSUTF8StringEncoding error:nil];
         NSString* newText = [NSString stringWithUTF8String:text.c_str()];
-        if (oldText && ![oldText isEqualToString:newText]) scBackupFile(target);
+        const BOOL existsOnDisk = [[NSFileManager defaultManager] fileExistsAtPath:target];
+        if (existsOnDisk && !(oldText && [oldText isEqualToString:newText])) scBackupFile(target);   // review43: also when the old file is not UTF-8
     }
     NSError* werr = nil;
     BOOL ok = [[NSString stringWithUTF8String:text.c_str()] writeToFile:target
