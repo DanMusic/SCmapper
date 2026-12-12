@@ -15,6 +15,7 @@ Fixes from an independent code review. No new features.
 - Text without valid UTF-8 can no longer crash the app.
 - The JSON error message shows at most about 200 characters of a very long line.
 - "Plugin defaults" on a SCMap_ file now shows the normal "not available" message.
+- Apple trademark notice added (About window, guide, README, third-party notices).
 
 1.0 - 1 December 2026
 -----------------------
