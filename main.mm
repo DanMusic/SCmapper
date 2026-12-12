@@ -3531,7 +3531,7 @@ static NSWindow* sAboutWindow = nil;
     if (sAboutWindow) { [NSApp activateIgnoringOtherApps:YES]; [sAboutWindow makeKeyAndOrderFront:nil]; return; }
     const CGFloat W = 460, pad = 28, tw = W - 2 * pad;
     NSDictionary* info = [NSBundle mainBundle].infoDictionary;
-    NSString* ver = [NSString stringWithFormat:@"Version %@ (%@)", info[@"CFBundleShortVersionString"] ?: @"", info[@"CFBundleVersion"] ?: @""];
+    NSString* ver = [NSString stringWithFormat:@"Version %@", info[@"CFBundleShortVersionString"] ?: @""];
     NSMutableParagraphStyle* ps = [NSMutableParagraphStyle new];
     ps.alignment = NSTextAlignmentCenter;
     NSString* txt = @"SCmapper makes map files for Softube Console 1 from VST3 plugins. Free software under the MIT License.\n\n"

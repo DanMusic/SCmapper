@@ -16,7 +16,7 @@ xattr -cr "$STAGE/SCmapper/SCmapper.app"
 codesign --force --deep --sign - "$STAGE/SCmapper/SCmapper.app"
 codesign --verify --deep --strict "$STAGE/SCmapper/SCmapper.app"
 
-cp "$HERE/LICENSE" "$HERE/THIRD_PARTY_NOTICES.txt" "$STAGE/SCmapper/"
+cp "$HERE/LICENSE" "$HERE/THIRD_PARTY_NOTICES.txt" "$HERE/RELEASE_NOTES.txt" "$STAGE/SCmapper/"
 cat > "$STAGE/SCmapper/READ ME FIRST.txt" <<TXT
 SCmapper $VER - maps for Softube Console 1, made from VST3 plugins
 SCmapper is not made by or affiliated with Softube.
