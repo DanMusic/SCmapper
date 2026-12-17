@@ -3787,7 +3787,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         [_rightHost addSubview:ctl];
         [_selControls addObject:ctl];
         NSTextField* lb = [NSTextField labelWithString:kSelIdents[i]];
-        lb.font = [NSFont systemFontOfSize:12];
+        lb.font = [NSFont systemFontOfSize:11];
         lb.textColor = SC_SECOND;
         [_rightHost addSubview:lb];
         [_selLabels addObject:lb];
@@ -3808,7 +3808,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
 - (void)layoutRightHost {
     if (!_selCard || !_mapCard || !_meterDelBtn || !_collectionIdField || !_restoreBtn || !_resetBtn) return;     // not everything is built yet
     const NSRect b = _rightHost.bounds;
-    const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 104, cx = pad + 120, ccw = cw - 120 - 12;
+    const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 114, cx = pad + 126, ccw = cw - 126 - 12;
     CGFloat y = b.size.height - pad;
     const CGFloat bw = floor((cw - 8) / 2);
     _restoreBtn.frame = NSMakeRect(pad, y - 22, bw, 22);
@@ -3839,7 +3839,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     for (NSUInteger i = 0; i < rows.count; ++i) {
         const CGFloat top = my - (CGFloat)i * rowH;
         NSTextField* lb = (i == 0) ? _lastIdLabel : [self rightLabelNamed:rows[i]];
-        lb.font = [NSFont systemFontOfSize:12];
+        lb.font = [NSFont systemFontOfSize:11];
         lb.textColor = SC_SECOND;
         lb.frame = NSMakeRect(lx, top - rowH + 6, lw, 17);
         NSView* c = ctrls[i];
