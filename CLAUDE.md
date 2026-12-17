@@ -37,6 +37,13 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 
 - Tidying after Dan's look (17/12): "Restore from Backup..." and "Reset Values..." moved from the middle header to the top of the RIGHT column, above the SELECTED card. Copy Map / Paste Map are small round ICON buttons at the right end of the Controls | Parameters row (tooltips "Copy Map" / "Paste Map"), so the map tabs have the whole row to themselves (Dan, 17/12 22:23). The grey hint text in the middle (Hover help / Click a control...) is gone (the toolbar status says things). MAP card stretches to the bottom of the column; the meters list takes the spare height (no dead space). "last id" keeps its up/down stepper arrows next to the field AND can still be dragged like the other numeric fields.
 
+## To look at later (Dan, 17/12 night)
+- Fields in the SELECTED/MAP cards: what happens when text is typed and the pointer is clicked outside the field is not consistent
+  (sometimes it is saved and sometimes not, and the field does not always let go of its selection). Make one rule: it is saved
+  when the field loses focus or Return is pressed, to the parameter/map that was being edited (not the one clicked next), and
+  the focus ring goes away.
+- Zoom (Size 100 / 125 / 150 %, Cmd+ / Cmd-) in Settings, once the redesign is finished. The window itself stays freely resizable.
+
 ## Important lessons
 - Redesign step 2 (17/12): toolbar + sidebar + Settings page coded (patches/apply_chrome47.py). The old editor is still laid out in
   logical units and drawn scaled (uniformly, centred) in the area right of the sidebar; toolbar/sidebar/Settings are real layout.

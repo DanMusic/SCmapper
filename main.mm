@@ -3945,7 +3945,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     setText(1, [NSString stringWithUTF8String:p->displayName.c_str()]);
     NSTextField* dnf = (NSTextField*)_selControls[1];
     NSCharacterSet* wsn = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    dnf.placeholderString = [firstChars([nm stringByTrimmingCharactersInSet:wsn], kMaxDisplayNameChars) stringByTrimmingCharactersInSet:wsn];
+    dnf.placeholderString = nil;                                 // the suggestion is filled in when the field is clicked
     setText(2, p->hasMin ? [NSString stringWithUTF8String:num(p->minValue).c_str()] : @"");
     setText(3, p->hasMax ? [NSString stringWithUTF8String:num(p->maxValue).c_str()] : @"");
     NSInteger ki = 0;
