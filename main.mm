@@ -2240,7 +2240,7 @@ static NSInteger scScanInstalled(void (^progress)(NSInteger i, NSInteger n, NSSt
         if ([o isKindOfClass:[NSDictionary class]] && [o[@"mtime"] doubleValue] == mt.doubleValue) { nw[b] = o; total += [o[@"plugins"] count]; continue; }
         NSArray* pl = scModuleInfo(b);
         if (!pl) pl = scListViaProcess(b);
-        if (!pl) pl = @[ @{ @"name": [[b lastPathComponent] stringByDeletingPathExtension], @"vendor": @"", @"version": @"", @"cid": @"" } ];   // unreadable: listed by file name
+        if (!pl) pl = @[ @{ @"name": [[b lastPathComponent] stringByDeletingPathExtension], @"vendor": @"", @"version": @"", @"cid": @"", @"unread": @YES } ];   // unreadable: listed by file name
         nw[b] = @{ @"mtime": mt, @"plugins": pl };
         total += pl.count;
     }
@@ -2778,7 +2778,12 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSTableView* _plTable;
     NSSearchField* _plSearch;
     NSPopUpButton* _plVendor;
-    NSButton* _plScanBtn;
+    NSTextField* _setScanFound;       // Settings > Installed plugins
+    NSTextField* _setScanWhen;
+    NSTextField* _setScanUnread;
+    NSButton* _setUnreadBtn;
+    NSButton* _setScanBtn;
+    NSArray<NSString*>* _unreadBundles;   // plugin files that could not be read at the last scan
     NSTextField* _plTitle;
     BOOL _plMode;                     // NO = list of maps, YES = list of installed plugins (Plugins in the sidebar)
     NSScrollView* _plScroll;
@@ -3475,7 +3480,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _plVendor.autoresizingMask = NSViewMinYMargin;
     [panel addSubview:_plVendor];
 
-    NSScrollView* sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(16, 16, LEFT - 32, PH - 16 - 106)];     // the maps list reaches the bottom; the plugin list leaves room for Scan for plugins
+    NSScrollView* sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(16, 16, LEFT - 32, PH - 16 - 106)];     // the lists reach the bottom of the column
     sv.hasVerticalScroller = YES;
     sv.borderType = NSNoBorder;
     sv.drawsBackground = NO;
@@ -3517,11 +3522,6 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _plJsonBtn.frame = NSMakeRect(LEFT - 16 - 28, PH - 64, 28, 28);
     _plJsonBtn.autoresizingMask = NSViewMinYMargin;
     [panel addSubview:_plJsonBtn];
-    _plScanBtn = [NSButton buttonWithTitle:@"Scan for plugins" target:self action:@selector(scanInstalled:)];
-    _plScanBtn.frame = NSMakeRect(16, 44, LEFT - 32, 32);
-    _plScanBtn.autoresizingMask = NSViewMaxYMargin;
-    _plScanBtn.hidden = YES;                                    // only in the plugin list
-    [panel addSubview:_plScanBtn];
 
     SCBoxView* lbox = [[SCBoxView alloc] initWithFrame:NSMakeRect(8, 8, LEFT - 16, PH - 16)];     // the box behind the left column
     lbox.autoresizingMask = NSViewHeightSizable;
@@ -3678,6 +3678,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     if (st) {
         [_setAppearancePopup selectItemWithTag:scAppearanceIndex()];
         _setHelpSwitch.state = _helpOn ? NSControlStateValueOn : NSControlStateValueOff;
+        [self updateScanInfo];
     }
 }
 
@@ -3730,6 +3731,35 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [pg addSubview:_setAppearancePopup];
     [_helpTexts setObject:@"Automatic follows the appearance of macOS. Dark and Light always use that look." forKey:_setAppearancePopup];
     y += 46 + 22;
+    // Installed plugins
+    text(@"INSTALLED PLUGINS", secF, SC_SECOND, NSMakeRect(x, y, w, 14));
+    y += 20;
+    card(y, 184);
+    for (int i = 1; i < 4; ++i) {
+        SCFillView* sp = [[SCFillView alloc] initWithFrame:NSMakeRect(x + 1, y + 46 * i, w - 2, 1)];
+        sp.fillColor = SC_LINE;
+        [pg addSubview:sp];
+    }
+    NSFont* bodyF = [NSFont systemFontOfSize:13];
+    text(@"Plugins found", bodyF, SC_TEXT, NSMakeRect(x + 16, y + 14, 200, 18));
+    _setScanFound = text(@"", bodyF, SC_SECOND, NSMakeRect(x + w - 16 - 260, y + 14, 260, 18));
+    _setScanFound.alignment = NSTextAlignmentRight;
+    text(@"Last read", bodyF, SC_TEXT, NSMakeRect(x + 16, y + 46 + 14, 200, 18));
+    _setScanWhen = text(@"", bodyF, SC_SECOND, NSMakeRect(x + w - 16 - 260, y + 46 + 14, 260, 18));
+    _setScanWhen.alignment = NSTextAlignmentRight;
+    text(@"Could not be read", bodyF, SC_TEXT, NSMakeRect(x + 16, y + 92 + 14, 200, 18));
+    _setUnreadBtn = [NSButton buttonWithTitle:@"Show..." target:self action:@selector(showUnreadPlugins:)];
+    _setUnreadBtn.frame = NSMakeRect(x + w - 16 - 80, y + 92 + 8, 80, 30);
+    [pg addSubview:_setUnreadBtn];
+    _setScanUnread = text(@"", bodyF, SC_SECOND, NSMakeRect(x + w - 16 - 80 - 8 - 120, y + 92 + 14, 120, 18));
+    _setScanUnread.alignment = NSTextAlignmentRight;
+    text(@"Look for new or changed plugins", bodyF, SC_TEXT, NSMakeRect(x + 16, y + 138 + 14, 300, 18));
+    _setScanBtn = [NSButton buttonWithTitle:@"Scan Plugins Again" target:self action:@selector(scanInstalled:)];
+    _setScanBtn.frame = NSMakeRect(x + w - 16 - 150, y + 138 + 8, 150, 30);
+    [pg addSubview:_setScanBtn];
+    [_helpTexts setObject:@"Find the installed VST3 plugins again. Only new or updated plugins are read, so it is quick." forKey:_setScanBtn];
+    [_helpTexts setObject:@"Show the plugin files SCmapper could not read. They are still in the plugin list by file name." forKey:_setUnreadBtn];
+    y += 184 + 22;
     // Help
     text(@"HELP", secF, SC_SECOND, NSMakeRect(x, y, w, 14));
     y += 20;
@@ -3762,6 +3792,55 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     text(@"SCmapper only writes map files to the maps folder. Nothing else is ever added there.", [NSFont systemFontOfSize:12], SC_SECOND, NSMakeRect(x, y, w, 16));
     [_body addSubview:pg];
     _settingsPage = pg;
+    [self updateScanInfo];
+}
+
+// The numbers under Settings > Installed plugins, from the cache of the last scan.
+- (void)updateScanInfo {
+    NSData* d = [NSData dataWithContentsOfFile:scInstalledFile()];
+    id root = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+    NSMutableArray<NSString*>* bad = [NSMutableArray array];
+    if (![root isKindOfClass:[NSDictionary class]]) {
+        _unreadBundles = @[];
+        _setScanFound.stringValue = @"Not scanned yet";
+        _setScanWhen.stringValue = @"-";
+    } else {
+        NSDictionary* bundles = [root[@"bundles"] isKindOfClass:[NSDictionary class]] ? root[@"bundles"] : @{};
+        NSInteger count = 0;
+        for (NSString* b in bundles) {
+            for (NSDictionary* pl in bundles[b][@"plugins"]) {
+                count++;
+                if (([pl[@"unread"] boolValue] || [pl[@"cid"] length] == 0) && ![bad containsObject:b]) [bad addObject:b];
+            }
+        }
+        [bad sortUsingSelector:@selector(caseInsensitiveCompare:)];
+        _unreadBundles = bad;
+        _setScanFound.stringValue = [NSString stringWithFormat:@"%ld in %lu files", (long)count, (unsigned long)bundles.count];
+        NSDateFormatter* df = [NSDateFormatter new];
+        df.dateStyle = NSDateFormatterMediumStyle;
+        df.timeStyle = NSDateFormatterShortStyle;
+        const double t = [root[@"scanned"] doubleValue];
+        _setScanWhen.stringValue = t > 0 ? [df stringFromDate:[NSDate dateWithTimeIntervalSince1970:t]] : @"-";
+    }
+    _setScanUnread.stringValue = bad.count ? [NSString stringWithFormat:@"%lu", (unsigned long)bad.count] : @"None";
+    _setUnreadBtn.enabled = bad.count > 0;
+}
+
+- (void)showUnreadPlugins:(id)sender {
+    if (!_unreadBundles.count) return;
+    NSMutableString* list = [NSMutableString string];
+    for (NSUInteger i = 0; i < _unreadBundles.count && i < 25; ++i) [list appendFormat:@"%@\n", [_unreadBundles[i] lastPathComponent]];
+    if (_unreadBundles.count > 25) [list appendFormat:@"... and %lu more", (unsigned long)(_unreadBundles.count - 25)];
+    NSAlert* a = [NSAlert new];
+    a.messageText = [NSString stringWithFormat:@"%lu plugin file%@ could not be read", (unsigned long)_unreadBundles.count, _unreadBundles.count == 1 ? @"" : @"s"];
+    a.informativeText = [NSString stringWithFormat:@"SCmapper could not get the plugin names and parameters from these files. They are listed by file name only.\n\n%@", list];
+    [a addButtonWithTitle:@"Close"];
+    [a addButtonWithTitle:@"Show in Finder"];
+    if ([a runModal] == NSAlertSecondButtonReturn) {
+        NSMutableArray<NSURL*>* urls = [NSMutableArray array];
+        for (NSString* b in _unreadBundles) [urls addObject:[NSURL fileURLWithPath:b]];
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:urls];
+    }
 }
 - (void)settingsAppearanceChanged:(NSPopUpButton*)p { [self setAppearanceMode:p.selectedItem]; }
 - (void)settingsHelpChanged:(NSSwitch*)sw {
@@ -3859,19 +3938,18 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     }
     [_plTable tableColumnWithIdentifier:@"c"].hidden = !on;
     _plJsonBtn.hidden = on;                                      // Open JSON... is for the maps list only
-    _plScanBtn.hidden = !on;
     {
         NSRect sf = _plSearch.frame;
         sf.size.width = on ? 400 - 32 : 400 - 32 - 36;
         _plSearch.frame = sf;
     }
-    CGFloat ph = _plScroll.superview.bounds.size.height, y0 = on ? 86 : 16;
+    CGFloat ph = _plScroll.superview.bounds.size.height, y0 = 16;
     _plScroll.frame = NSMakeRect(16, y0, _plScroll.frame.size.width, ph - y0 - 106);
     [self updatePluginHelp];
     [self reloadPluginList];
     [self applyPage];
     if (on) {
-        [self setStatusText:@"Choose a plugin to make its map. Scan for plugins finds new ones."];
+        [self setStatusText:@"Choose a plugin to make its map. Settings can look for new ones."];
         if (![[NSFileManager defaultManager] fileExistsAtPath:scInstalledFile()]) [self scanInstalled:nil];
     }
 }
@@ -3891,7 +3969,6 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_helpTexts setObject:_plMode ? @"The installed VST3 plugins. Click one to open it and read its parameters. A tick means it already has a map."
                                   : @"Your maps (the .json files in the Softube SCMaps folder). Click one to open it. The map that is open is highlighted." forKey:_plTable];
     [_helpTexts setObject:@"Open JSON: choose a .json map file yourself, for example one outside the SCMaps folder." forKey:_plJsonBtn];
-    [_helpTexts setObject:@"Find the installed VST3 plugins again. Only new or updated plugins are read, so it is quick." forKey:_plScanBtn];
 }
 
 // About window: our own small window (the standard panel is too small for the licence and trademark notes)
@@ -3967,7 +4044,7 @@ static NSWindow* sAboutWindow = nil;
 - (void)pickInstalledPlugin:(NSDictionary*)pl {
     NSString* b = pl[@"bundle"];
     if (!b.length || ![[NSFileManager defaultManager] fileExistsAtPath:b]) {
-        [self setStatusText:@"That plugin is no longer installed. Click Scan for plugins to update the list."];
+        [self setStatusText:@"That plugin is no longer installed. Scan Plugins Again in Settings updates the list."];
         return;
     }
     [self openPluginAtPath:b className:pl[@"name"]];
@@ -3977,7 +4054,7 @@ static NSWindow* sAboutWindow = nil;
 - (void)scanInstalled:(id)sender {
     if (_scanning) return;
     _scanning = YES;
-    _plScanBtn.enabled = NO;
+    _setScanBtn.enabled = NO;
     [self setStatusText:@"Scanning for plugins..."];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSInteger nb = 0;
@@ -3988,9 +4065,12 @@ static NSWindow* sAboutWindow = nil;
         }, &nb);
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_scanning = NO;
-            self->_plScanBtn.enabled = YES;
+            self->_setScanBtn.enabled = YES;
             [self reloadPluginList];
-            [self setStatusText:[NSString stringWithFormat:@"%ld plugins found in %ld files.", (long)n, (long)nb]];
+            [self updateScanInfo];
+            const NSUInteger bad = self->_unreadBundles.count;
+            [self setStatusText:[NSString stringWithFormat:@"%ld plugins found in %ld files.%@", (long)n, (long)nb,
+                                 bad ? [NSString stringWithFormat:@" %lu could not be read (see Settings).", (unsigned long)bad] : @""]];
         });
     });
 }
