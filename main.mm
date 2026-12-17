@@ -2523,6 +2523,14 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
 }
 @end
 
+// A view that lays out its subviews with a block whenever its size changes (the right column).
+@interface SCLayoutView : NSView
+@property (copy) void (^onLayout)(void);
+@end
+@implementation SCLayoutView
+- (void)resizeSubviewsWithOldSize:(NSSize)old { if (_onLayout) _onLayout(); }
+@end
+
 // A Console 1 control in the LEARN panel: a knob (or a button) with its name under it.
 // free = grey, used = green with the id of the parameter, waiting = orange with a glow (it gets the next control that is moved),
 // state 3 = an empty place of the hardware grid (only drawn faintly).
@@ -2789,6 +2797,18 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSTextField* _plTitle;
     BOOL _plMode;                     // NO = list of maps, YES = list of installed plugins (Plugins in the sidebar)
     NSScrollView* _plScroll;
+    SCLayoutView* _rightHost;         // the right column: Restore/Reset, the SELECTED card and the MAP card
+    SCCardView* _selCard;
+    SCCardView* _mapCard;
+    NSTextField* _selTitle;
+    NSTextField* _selSub;
+    NSTextField* _mapCardTitle;
+    NSMutableArray<NSView*>* _selControls;    // the 8 fields of the SELECTED card (same order as kSelIdents)
+    NSMutableArray<NSView*>* _selLabels;
+    NSPopUpButton* _selMapsTo;
+    NSPopUpButton* _selKnob;
+    NSPopUpButton* _selSetVal;
+    SCDragField* _selValue;
     SCFillView* _toolbar;             // unified toolbar: page name, status, buttons
     SCFillView* _sidebar;             // Maps / Plugins / Settings / Guide
     SCCardView* _statusBox;           // the rounded box in the toolbar that holds the status line
@@ -2835,6 +2855,13 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _window.contentView = dropView;
     NSView* c = _window.contentView;
 
+    _rightHost = [[SCLayoutView alloc] initWithFrame:NSMakeRect(W - 20 - 300 - 8, 8, 316, H - 16)];
+    _rightHost.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
+    __weak AppDelegate* weakHost = self;
+    _rightHost.onLayout = ^{ [weakHost layoutRightHost]; };
+    [c addSubview:_rightHost];
+    [self buildRightCards];
+
     _openJsonBtn = [NSButton buttonWithTitle:@"Open JSON..." target:self action:@selector(openJson:)];
     _openJsonBtn.frame = NSMakeRect(170, H - 66, 140, 32);
     _openJsonBtn.autoresizingMask = NSViewMinYMargin;
@@ -2872,7 +2899,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _resetBtn.frame = NSMakeRect(W - 20 - 150, H - 117, 150, 22);
     _resetBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     _resetBtn.enabled = NO;
-    [c addSubview:_resetBtn];
+    [_rightHost addSubview:_resetBtn];
 
     _restoreBtn = [NSButton buttonWithTitle:@"Restore from backup..." target:self action:@selector(restoreBackup:)];
     _restoreBtn.controlSize = NSControlSizeSmall;
@@ -2880,7 +2907,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _restoreBtn.frame = NSMakeRect(W - 328, H - 117, 150, 22);
     _restoreBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     _restoreBtn.enabled = NO;
-    [c addSubview:_restoreBtn];
+    [_rightHost addSubview:_restoreBtn];
 
 
     NSImage* undoImg = nil;
@@ -2935,7 +2962,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _lastIdLabel.frame = NSMakeRect(panelX, H - 80 - panelDy, panelW, 17);
     _lastIdLabel.font = [NSFont boldSystemFontOfSize:12];
     _lastIdLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_lastIdLabel];
+    [_rightHost addSubview:_lastIdLabel];
 
     SCDragField* lastIdDrag = [[SCDragField alloc] initWithFrame:NSMakeRect(panelX, H - 106 - panelDy, panelW - 24, 24)];
     lastIdDrag.bezeled = YES;
@@ -2952,7 +2979,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _lastIdField.delegate = self;
     _lastIdField.enabled = NO;
     _lastIdField.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_lastIdField];
+    [_rightHost addSubview:_lastIdField];
 
     _lastIdStepper = [[NSStepper alloc] initWithFrame:NSMakeRect(panelX + panelW - 19, H - 108 - panelDy, 19, 27)];
     _lastIdStepper.minValue = 0;
@@ -2963,26 +2990,26 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _lastIdStepper.action = @selector(lastIdStepped:);
     _lastIdStepper.enabled = NO;
     _lastIdStepper.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_lastIdStepper];
+    [_rightHost addSubview:_lastIdStepper];
 
     NSTextField* mnLabel = [NSTextField labelWithString:@"mapName"];
     mnLabel.frame = NSMakeRect(panelX, H - 134 - panelDy, panelW, 17);
     mnLabel.font = [NSFont boldSystemFontOfSize:12];
     mnLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:mnLabel];
+    [_rightHost addSubview:mnLabel];
 
     _mapNameField = [NSTextField textFieldWithString:@"Default"];
     _mapNameField.frame = NSMakeRect(panelX, H - 160 - panelDy, panelW, 24);
     _mapNameField.delegate = self;
     _mapNameField.enabled = NO;
     _mapNameField.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_mapNameField];
+    [_rightHost addSubview:_mapNameField];
 
     NSTextField* mtLabel = [NSTextField labelWithString:@"mapType"];
     mtLabel.frame = NSMakeRect(panelX, H - 194 - panelDy, panelW, 17);
     mtLabel.font = [NSFont boldSystemFontOfSize:12];
     mtLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:mtLabel];
+    [_rightHost addSubview:mtLabel];
 
     _mapTypePopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(panelX, H - 222 - panelDy, panelW, 26) pullsDown:NO];
     [_mapTypePopup addItemsWithTitles:mapTypeTitles()];
@@ -2991,39 +3018,39 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _mapTypePopup.action = @selector(mapTypeChanged:);
     _mapTypePopup.enabled = NO;
     _mapTypePopup.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_mapTypePopup];
+    [_rightHost addSubview:_mapTypePopup];
 
     NSTextField* dnLabel = [NSTextField labelWithString:@"displayName"];
     dnLabel.frame = NSMakeRect(panelX, H - 256 - panelDy, panelW, 17);
     dnLabel.font = [NSFont boldSystemFontOfSize:12];
     dnLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:dnLabel];
+    [_rightHost addSubview:dnLabel];
 
     _displayNameField = [NSTextField textFieldWithString:@""];
     _displayNameField.frame = NSMakeRect(panelX, H - 282 - panelDy, panelW, 24);
     _displayNameField.delegate = self;
     _displayNameField.enabled = NO;
     _displayNameField.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_displayNameField];
+    [_rightHost addSubview:_displayNameField];
 
     NSTextField* snLabel = [NSTextField labelWithString:@"displayNameShort"];
     snLabel.frame = NSMakeRect(panelX, H - 318 - panelDy, panelW, 17);
     snLabel.font = [NSFont boldSystemFontOfSize:12];
     snLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:snLabel];
+    [_rightHost addSubview:snLabel];
 
     _shortNameField = [NSTextField textFieldWithString:@""];
     _shortNameField.frame = NSMakeRect(panelX, H - 344 - panelDy, panelW, 24);
     _shortNameField.delegate = self;
     _shortNameField.enabled = NO;
     _shortNameField.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_shortNameField];
+    [_rightHost addSubview:_shortNameField];
 
     NSTextField* amLabel = [NSTextField labelWithString:@"autoMakeup"];
     amLabel.frame = NSMakeRect(panelX, H - 380 - panelDy, panelW, 17);
     amLabel.font = [NSFont boldSystemFontOfSize:12];
     amLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:amLabel];
+    [_rightHost addSubview:amLabel];
 
     _autoMakeupPopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(panelX, H - 408 - panelDy, panelW, 26) pullsDown:NO];
     [_autoMakeupPopup addItemWithTitle:@""];
@@ -3034,13 +3061,13 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _autoMakeupPopup.action = @selector(autoMakeupChanged:);
     _autoMakeupPopup.enabled = NO;
     _autoMakeupPopup.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_autoMakeupPopup];
+    [_rightHost addSubview:_autoMakeupPopup];
 
     NSTextField* ciLabel = [NSTextField labelWithString:@"collectionId"];
     ciLabel.frame = NSMakeRect(panelX, H - 442 - panelDy, panelW, 17);
     ciLabel.font = [NSFont boldSystemFontOfSize:12];
     ciLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:ciLabel];
+    [_rightHost addSubview:ciLabel];
 
     _collectionIdField = [NSTextField textFieldWithString:@""];
     _collectionIdField.frame = NSMakeRect(panelX, H - 468 - panelDy, panelW, 24);
@@ -3048,32 +3075,32 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _collectionIdField.delegate = self;
     _collectionIdField.enabled = NO;
     _collectionIdField.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_collectionIdField];
+    [_rightHost addSubview:_collectionIdField];
 
     _estimateCurvesCheck = [NSButton checkboxWithTitle:@"estimateDisplayCurves" target:self action:@selector(estimateChanged:)];
     _estimateCurvesCheck.frame = NSMakeRect(panelX, H - 508 - panelDy, panelW, 20);
     _estimateCurvesCheck.enabled = NO;
     _estimateCurvesCheck.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_estimateCurvesCheck];
+    [_rightHost addSubview:_estimateCurvesCheck];
 
     _estimateGrCheck = [NSButton checkboxWithTitle:@"estimateGrMeter" target:self action:@selector(estimateChanged:)];
     _estimateGrCheck.frame = NSMakeRect(panelX, H - 534 - panelDy, panelW, 20);
     _estimateGrCheck.enabled = NO;
     _estimateGrCheck.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_estimateGrCheck];
+    [_rightHost addSubview:_estimateGrCheck];
 
     _fakeThresholdCheck = [NSButton checkboxWithTitle:@"FakeThreshold" target:self action:@selector(fakeThresholdChanged:)];
     _fakeThresholdCheck.frame = NSMakeRect(panelX, H - 560 - panelDy, panelW, 20);
     _fakeThresholdCheck.enabled = NO;
     _fakeThresholdCheck.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [c addSubview:_fakeThresholdCheck];
+    [_rightHost addSubview:_fakeThresholdCheck];
 
     // meters list (name editable, add/delete, one "mapsTo" checkbox) - only editable for Comp and Shape
     _meterLabel = [NSTextField labelWithString:@"meters"];
     _meterLabel.frame = NSMakeRect(panelX, 206, panelW, 17);
     _meterLabel.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
     _meterLabel.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;                 // the meters stay at the bottom
-    [c addSubview:_meterLabel];
+    [_rightHost addSubview:_meterLabel];
 
     NSScrollView* mScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(panelX, 86, panelW, 116)];
     mScroll.hasVerticalScroller = YES;
@@ -3105,18 +3132,18 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _meterTable.dataSource = self;
     _meterTable.delegate = self;
     mScroll.documentView = _meterTable;
-    [c addSubview:mScroll];
+    [_rightHost addSubview:mScroll];
 
     _meterAddBtn = [NSButton buttonWithTitle:@"Add meter" target:self action:@selector(addMeter:)];
     _meterAddBtn.frame = NSMakeRect(panelX, 54, 100, 26);
     _meterAddBtn.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
-    [c addSubview:_meterAddBtn];
+    [_rightHost addSubview:_meterAddBtn];
     _meterDelBtn = [NSButton buttonWithTitle:@"Delete meter" target:self action:@selector(deleteMeter:)];
     _meterDelBtn.frame = NSMakeRect(panelX + 108, 54, 110, 26);
     _meterDelBtn.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
-    [c addSubview:_meterDelBtn];
+    [_rightHost addSubview:_meterDelBtn];
 
-    NSScrollView* scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 52, W - 364, H - 232)];
+    NSScrollView* scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 20, W - 364, H - 200)];
     scroll.hasVerticalScroller = YES;
     scroll.hasHorizontalScroller = YES;                          // a narrow window: the columns scroll sideways
     scroll.autohidesScrollers = YES;
@@ -3174,8 +3201,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     pop.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
     [pop addItemsWithTitles:knobMenuTitles()];
     pop.editable = YES;
-    cKnob.dataCell = pop;
-    cKnob.editable = YES;
+    cKnob.editable = NO;                                         // chosen in the SELECTED card
 
     NSTableColumn* cSet = [[NSTableColumn alloc] initWithIdentifier:@"setValueForDisplay"];
     cSet.title = @"setValueForDisplay";
@@ -3233,8 +3259,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _mapsToCell.menu.autoenablesItems = NO;
     _mapsToCell.editable = YES;
     _mapsToCellType = -2;                      // the menu is built the first time it is needed
-    cMaps.dataCell = _mapsToCell;
-    cMaps.editable = YES;
+    cMaps.editable = NO;                                         // chosen in the SELECTED card (_mapsToCell only keeps the menu)
 
     _table.rowHeight = 22;
     _table.style = NSTableViewStyleFullWidth;        // no extra side padding
@@ -3251,6 +3276,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [_table addTableColumn:cGuiQ];
     [_table addTableColumn:cPType];
     [_table addTableColumn:cSet];
+    cSet.hidden = YES; cGuiQ.hidden = YES; cPType.hidden = YES;   // these are only in the SELECTED card
     _table.dataSource = self;
     _table.delegate = self;
     _table.target = self;
@@ -3448,9 +3474,9 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _window.backgroundColor = SC_BG;
     {   // a box behind each section: the top bar with the title, the tabs with the table, and the fields on the right
         const CGFloat pX = W - 20 - 300;
-        NSRect fr[3] = { NSMakeRect(12, H - 132, W - 24, 124),          // top bar
-                         NSMakeRect(12, 44, W - 348, H - 184),           // tabs and table
-                         NSMakeRect(pX - 8, 44, 316, H - 184) };        // fields on the right
+        NSRect fr[3] = { NSMakeRect(12, H - 132, W - 348, 124),         // top bar (the middle only)
+                         NSMakeRect(12, 8, W - 348, H - 148),            // tabs and table
+                         NSMakeRect(pX - 8, 8, 316, H - 16) };          // the right column, full height
         const NSAutoresizingMaskOptions bm[3] = { NSViewWidthSizable | NSViewMinYMargin,
                                                   NSViewWidthSizable | NSViewHeightSizable,
                                                   NSViewMinXMargin | NSViewHeightSizable };
@@ -3535,6 +3561,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     lbox.autoresizingMask = NSViewHeightSizable;
     [panel addSubview:lbox positioned:NSWindowBelow relativeTo:nil];
 
+    [self layoutRightHost];
     [self updatePluginHelp];
     _openJsonBtn.hidden = YES;                                  // Open JSON... now lives in the left panel
     [self reloadPluginList];
@@ -3695,6 +3722,230 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     if (_page != 2) return;
     _page = _plMode ? 1 : 0;
     [self applyPage];
+}
+
+// ---------- Right column: SELECTED card and MAP card ----------
+static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue", @"maxValue", @"knobMode", @"guiQuantization", @"setValueForDisplay", @"value" };
+
+- (void)buildRightCards {
+    _selCard = [[SCCardView alloc] initWithFrame:NSZeroRect];
+    _selCard.radius = 10;
+    [_rightHost addSubview:_selCard];
+    _mapCard = [[SCCardView alloc] initWithFrame:NSZeroRect];
+    _mapCard.radius = 10;
+    [_rightHost addSubview:_mapCard];
+    _selTitle = [NSTextField labelWithString:@"Nothing selected"];
+    _selTitle.font = [NSFont boldSystemFontOfSize:14];
+    _selTitle.textColor = SC_TEXT;
+    _selTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+    [_rightHost addSubview:_selTitle];
+    _selSub = [NSTextField labelWithString:@"Click a row in the table."];
+    _selSub.font = [NSFont systemFontOfSize:11];
+    _selSub.textColor = SC_SECOND;
+    [_rightHost addSubview:_selSub];
+    _mapCardTitle = [NSTextField labelWithString:@"MAP"];
+    _mapCardTitle.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+    _mapCardTitle.textColor = SC_SECOND;
+    [_rightHost addSubview:_mapCardTitle];
+
+    _selControls = [NSMutableArray array];
+    _selLabels = [NSMutableArray array];
+    __weak AppDelegate* ws = self;
+    for (NSInteger i = 0; i < 8; ++i) {
+        NSView* ctl = nil;
+        const BOOL popup = (i == 0 || i == 4 || i == 6);
+        if (popup) {
+            NSPopUpButton* pb = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 100, 26) pullsDown:NO];
+            pb.autoenablesItems = NO;
+            if (i == 4) { [pb addItemsWithTitles:knobMenuTitles()]; _selKnob = pb; }
+            if (i == 6) { [pb addItemsWithTitles:@[@"", @"0.0", @"1.0", @"Enter own value..."]]; _selSetVal = pb; }
+            if (i == 0) { [pb addItemWithTitle:@""]; _selMapsTo = pb; }
+            pb.target = self; pb.action = @selector(selChanged:);
+            ctl = pb;
+        } else if (i == 7) {
+            SCDragField* df = [[SCDragField alloc] initWithFrame:NSMakeRect(0, 0, 100, 24)];
+            df.bezeled = YES; df.bezelStyle = NSTextFieldSquareBezel; df.drawsBackground = YES;
+            df.editable = YES; df.selectable = YES;
+            df.target = self; df.action = @selector(selChanged:);
+            df.onDragBegin = ^{ AppDelegate* d = ws; if (d) [d dragBeginRow:d->_table.selectedRow]; };
+            df.onDragStep = ^(NSInteger steps) {
+                AppDelegate* d = ws;
+                if (!d) return;
+                const BOOL fine = ([NSEvent modifierFlags] & NSEventModifierFlagShift) != 0;
+                [d dragMoveBy:(double)steps * (fine ? 0.001 : 0.01)];
+                [d refreshSelCard];
+            };
+            df.onDragEnd = ^{ [ws dragEnd]; };
+            _selValue = df;
+            ctl = df;
+        } else {
+            NSTextField* tf = [NSTextField textFieldWithString:@""];
+            tf.target = self; tf.action = @selector(selChanged:);
+            ctl = tf;
+        }
+        ((NSControl*)ctl).tag = i;
+        [_rightHost addSubview:ctl];
+        [_selControls addObject:ctl];
+        NSTextField* lb = [NSTextField labelWithString:kSelIdents[i]];
+        lb.font = [NSFont systemFontOfSize:12];
+        lb.textColor = SC_SECOND;
+        [_rightHost addSubview:lb];
+        [_selLabels addObject:lb];
+    }
+    [self refreshSelCard];
+}
+
+// Finds one of the old labels of the right column by its text (the labels of the SELECTED card are not looked at).
+- (NSTextField*)rightLabelNamed:(NSString*)t {
+    for (NSView* v in _rightHost.subviews) {
+        if (![v isKindOfClass:[NSTextField class]] || [_selLabels containsObject:v] || v == _selTitle || v == _selSub || v == _mapCardTitle) continue;
+        NSTextField* f = (NSTextField*)v;
+        if (!f.isEditable && !f.isBezeled && [f.stringValue isEqualToString:t]) return f;
+    }
+    return nil;
+}
+
+- (void)layoutRightHost {
+    if (!_selCard || !_mapCard || !_meterDelBtn || !_collectionIdField || !_restoreBtn || !_resetBtn) return;     // not everything is built yet
+    const NSRect b = _rightHost.bounds;
+    const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 104, cx = pad + 120, ccw = cw - 120 - 12;
+    CGFloat y = b.size.height - pad;
+    const CGFloat bw = floor((cw - 8) / 2);
+    _restoreBtn.frame = NSMakeRect(pad, y - 22, bw, 22);
+    _resetBtn.frame = NSMakeRect(pad + bw + 8, y - 22, cw - bw - 8, 22);
+    y -= 32;
+
+    // ---- SELECTED card
+    const CGFloat selH = 12 + 20 + 16 + 10 + 8 * rowH + 6;
+    _selCard.frame = NSMakeRect(pad, y - selH, cw, selH);
+    _selTitle.frame = NSMakeRect(lx, y - 12 - 20, cw - 24, 20);
+    _selSub.frame = NSMakeRect(lx, y - 12 - 20 - 16, cw - 24, 14);
+    CGFloat ry = y - 12 - 20 - 16 - 10;
+    for (NSInteger i = 0; i < 8; ++i) {
+        const CGFloat top = ry - i * rowH;
+        NSView* c = _selControls[(NSUInteger)i];
+        const BOOL popup = [c isKindOfClass:[NSPopUpButton class]];
+        c.frame = NSMakeRect(cx, top - rowH + (popup ? 2 : 3), ccw, popup ? 26 : 24);
+        _selLabels[(NSUInteger)i].frame = NSMakeRect(lx, top - rowH + 6, lw, 17);
+    }
+    y -= selH + 10;
+
+    // ---- MAP card (stretches to the bottom of the column)
+    _mapCard.frame = NSMakeRect(pad, pad, cw, y - pad);
+    _mapCardTitle.frame = NSMakeRect(lx, y - 12 - 16, cw - 24, 14);
+    CGFloat my = y - 12 - 20;
+    NSArray* rows = @[ @"last id", @"mapName", @"mapType", @"displayName", @"displayNameShort", @"autoMakeup", @"collectionId" ];
+    NSArray<NSView*>* ctrls = @[ _lastIdField, _mapNameField, _mapTypePopup, _displayNameField, _shortNameField, _autoMakeupPopup, _collectionIdField ];
+    for (NSUInteger i = 0; i < rows.count; ++i) {
+        const CGFloat top = my - (CGFloat)i * rowH;
+        NSTextField* lb = (i == 0) ? _lastIdLabel : [self rightLabelNamed:rows[i]];
+        lb.font = [NSFont systemFontOfSize:12];
+        lb.textColor = SC_SECOND;
+        lb.frame = NSMakeRect(lx, top - rowH + 6, lw, 17);
+        NSView* c = ctrls[i];
+        const BOOL popup = [c isKindOfClass:[NSPopUpButton class]];
+        CGFloat w = ccw;
+        if (i == 0) w = ccw - 24;
+        c.frame = NSMakeRect(cx, top - rowH + (popup ? 2 : 3), w, popup ? 26 : 24);
+    }
+    _lastIdStepper.frame = NSMakeRect(cx + ccw - 19, my - rowH + 2, 19, 27);
+    CGFloat cy = my - 7 * rowH - 2;
+    NSArray<NSView*>* checks = @[ _estimateCurvesCheck, _estimateGrCheck, _fakeThresholdCheck ];
+    for (NSView* ck in checks) { ck.frame = NSMakeRect(lx, cy - 22, cw - 24, 20); cy -= 24; }
+    cy -= 6;
+    _meterLabel.frame = NSMakeRect(lx, cy - 17, cw - 24, 17);
+    cy -= 17 + 4;
+    const CGFloat btnY = pad + 12, listBottom = btnY + 26 + 6;
+    NSScrollView* ms = _meterTable.enclosingScrollView;
+    ms.frame = NSMakeRect(lx, listBottom, cw - 24, MAX(50.0, cy - listBottom));
+    _meterAddBtn.frame = NSMakeRect(lx, btnY, 100, 26);
+    _meterDelBtn.frame = NSMakeRect(lx + 108, btnY, 110, 26);
+}
+
+// The SELECTED card shows the parameter that is chosen in the table.
+- (void)refreshSelCard {
+    if (!_selCard) return;
+    const NSInteger vr = _table.selectedRow;
+    Param* p = nullptr;
+    NSInteger rr = -1;
+    if (!_entries.empty() && vr >= 0) { rr = [self realRow:vr]; p = paramAtRow(_entries[_cur], rr); }
+    const BOOL has = (p != nullptr);
+    const BOOL fake = has && isFakeRow(_entries[_cur], rr);
+    for (NSInteger i = 0; i < 8; ++i) {
+        NSControl* c = (NSControl*)_selControls[(NSUInteger)i];
+        const BOOL fakeOk = (i == 0 || i == 2 || i == 3 || i == 7);              // FakeThreshold: only mapsTo, min, max and value
+        c.enabled = has && (!fake || fakeOk);
+    }
+    if (!has) {
+        _selTitle.stringValue = _entries.empty() ? @"No map open" : @"Nothing selected";
+        _selSub.stringValue = _entries.empty() ? @"Open a map or choose a plugin." : @"Click a row in the table.";
+        for (NSView* v in _selControls) {
+            if ([v isKindOfClass:[NSTextField class]]) { NSTextField* t = (NSTextField*)v; if (!t.currentEditor) { t.stringValue = @""; t.placeholderString = nil; } }
+            else if ([v isKindOfClass:[NSPopUpButton class]]) [(NSPopUpButton*)v selectItemAtIndex:0];
+        }
+        return;
+    }
+    NSString* nm = [NSString stringWithUTF8String:p->name.c_str()] ?: @"";
+    _selTitle.stringValue = fake ? @"FakeThreshold" : (nm.length ? nm : @"(no name)");
+    auto it = gParamType.find(p->paramId);
+    NSString* pt = (fake || it == gParamType.end()) ? nil : [NSString stringWithUTF8String:it->second.c_str()];
+    _selSub.stringValue = [NSString stringWithFormat:@"id %lld%@", fake ? fakeThresholdId(_entries[_cur]) : p->id, pt.length ? [@" \u00B7 " stringByAppendingString:pt] : @""];
+
+    // mapsTo: the menu of the mapType (used choices struck through), as in the old table menu
+    [self rebuildMapsToMenu];
+    [self refreshMapsToStrikesForRow:rr];
+    [_selMapsTo.menu removeAllItems];
+    _selMapsTo.menu.autoenablesItems = NO;
+    for (NSMenuItem* src in _mapsToCell.menu.itemArray) {
+        if (src.isSeparatorItem) { [_selMapsTo.menu addItem:[NSMenuItem separatorItem]]; continue; }
+        NSMenuItem* mi = [[NSMenuItem alloc] initWithTitle:src.title action:nil keyEquivalent:@""];
+        if (src.attributedTitle) mi.attributedTitle = src.attributedTitle;
+        [_selMapsTo.menu addItem:mi];
+    }
+    NSInteger mi = 0;
+    if (!p->mapsTo.empty()) {
+        const std::vector<std::string>& items = mapsToItems([self currentMapTypeIndex]);
+        for (size_t k = 0; k < items.size(); ++k) if (items[k] == p->mapsTo) { mi = (NSInteger)k + 1; break; }
+    }
+    [_selMapsTo selectItemAtIndex:mi];
+
+    auto setText = [&](NSInteger idx, NSString* t) {
+        NSTextField* f = (NSTextField*)_selControls[(NSUInteger)idx];
+        if (!f.currentEditor) f.stringValue = t ?: @"";
+    };
+    setText(1, [NSString stringWithUTF8String:p->displayName.c_str()]);
+    NSTextField* dnf = (NSTextField*)_selControls[1];
+    NSCharacterSet* wsn = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+    dnf.placeholderString = [firstChars([nm stringByTrimmingCharactersInSet:wsn], kMaxDisplayNameChars) stringByTrimmingCharactersInSet:wsn];
+    setText(2, p->hasMin ? [NSString stringWithUTF8String:num(p->minValue).c_str()] : @"");
+    setText(3, p->hasMax ? [NSString stringWithUTF8String:num(p->maxValue).c_str()] : @"");
+    NSInteger ki = 0;
+    for (NSInteger k = 0; k < kKnobModeCount; ++k) if (p->knobMode == kKnobModes[k]) ki = k + 1;
+    [_selKnob selectItemAtIndex:ki];
+    setText(5, p->guiQuantization > 0 ? [NSString stringWithFormat:@"%d", p->guiQuantization] : @"");
+    while (_selSetVal.numberOfItems > 4) [_selSetVal removeItemAtIndex:4];
+    NSInteger si = 0;
+    for (NSInteger k = 0; k < kSetValueForDisplayCount; ++k) if (p->setValueForDisplay == kSetValueForDisplayValues[k]) si = k + 1;
+    if (si == 0 && !p->setValueForDisplay.empty()) {                              // an own value (or a wrong one) is an extra item
+        [_selSetVal addItemWithTitle:[NSString stringWithFormat:setValueForDisplayInvalid(p->setValueForDisplay) ? @"%s  (not valid)" : @"%s", p->setValueForDisplay.c_str()]];
+        si = 4;
+    }
+    [_selSetVal selectItemAtIndex:si];
+    setText(7, p->missValue ? @"" : [NSString stringWithUTF8String:num(p->value).c_str()]);
+}
+
+// A field of the SELECTED card was changed: the same code as a cell edit in the old table.
+- (void)selChanged:(id)sender {
+    const NSInteger i = ((NSControl*)sender).tag;
+    const NSInteger vr = _table.selectedRow;
+    if (i < 0 || i > 7 || vr < 0) return;
+    id obj = [sender isKindOfClass:[NSPopUpButton class]] ? (id)@(((NSPopUpButton*)sender).indexOfSelectedItem) : (id)((NSTextField*)sender).stringValue;
+    NSTableColumn* col = [_table tableColumnWithIdentifier:kSelIdents[i]];
+    if (!col) return;
+    [self setValueImpl:obj forColumn:col row:vr];
+    [self guiSyncValues];
+    [self noteChange];
+    dispatch_async(dispatch_get_main_queue(), ^{ [self refreshSelCard]; });
 }
 
 // ---------- Settings page ----------
@@ -4895,6 +5146,7 @@ static NSWindow* sAboutWindow = nil;
     [self updateHelpButtonLook];
     _helpBtn.frame = NSMakeRect(750, H - 66, 34, 32);
     _helpBtn.autoresizingMask = NSViewMinYMargin;
+    _helpBtn.hidden = YES;                                       // the help switch is in Settings now
     [c addSubview:_helpBtn];
     {   // a small grey line above the buttons of the top bar
         NSTextField* disc = [NSTextField labelWithString:@"SCmapper is not made by or affiliated with Softube."];
@@ -4902,10 +5154,10 @@ static NSWindow* sAboutWindow = nil;
         disc.textColor = [NSColor tertiaryLabelColor];
         disc.frame = NSMakeRect(22, H - 30, 360, 14);
         disc.autoresizingMask = NSViewMinYMargin;
-        [c addSubview:disc];
+        (void)disc;                                              // the "not affiliated" line is in About and the guide
     }
 
-    const CGFloat boxX = 790, boxW = (W - 224 - 8) - boxX;
+    const CGFloat boxX = 600, boxW = (W - 348 - 12) - boxX;
     NSBox* box = [[NSBox alloc] initWithFrame:NSMakeRect(boxX, H - 76, boxW, 52)];
     box.boxType = NSBoxCustom;
     box.borderType = NSLineBorder;
@@ -5267,6 +5519,7 @@ static NSWindow* sAboutWindow = nil;
 // Call after a change: if anything is different from the state that is shown, it becomes a new step
 - (void)noteChange {
     [self updateLearnButtons];
+    [self refreshSelCard];
     if (_entries.empty() || _history.empty()) return;
     std::string k = stateKey(_entries);
     if (k == _baseKey) return;
@@ -5757,6 +6010,7 @@ static NSWindow* sAboutWindow = nil;
     [self guiSyncValues];
     [_table reloadData];
     if (!_entries.empty() && !_entries[_cur].params.empty()) [_table scrollRowToVisible:0];
+    [self refreshSelCard];
 }
 
 // ---------- Meters ----------
@@ -6766,6 +7020,7 @@ static NSWindow* sAboutWindow = nil;
 }
 
 - (BOOL)dragCanStartRow:(NSInteger)row column:(NSInteger)col {
+    return NO;                                                   // a value is dragged in the SELECTED card now
     if (_entries.empty() || col < 0 || col >= (NSInteger)_table.tableColumns.count) return NO;
     if (![_table.tableColumns[(NSUInteger)col].identifier isEqualToString:@"value"]) return NO;
     return paramAtRow(_entries[_cur], [self realRow:row]) != nullptr;
@@ -7000,6 +7255,10 @@ static NSWindow* sAboutWindow = nil;
 
 // ---------- Table ----------
 
+- (void)tableViewSelectionDidChange:(NSNotification*)n {
+    if (n.object == _table) [self refreshSelCard];
+}
+
 - (NSInteger)numberOfRowsInTableView:(NSTableView*)tv {
     if (tv == _meterTable) return _entries.empty() ? 0 : (NSInteger)_entries[_cur].meters.size();
     return [self filteredRowCount];
@@ -7056,6 +7315,7 @@ static NSWindow* sAboutWindow = nil;
 
 // One click anywhere in a text cell starts editing it (not only a click on the text itself)
 - (void)tableClicked:(id)sender {
+    return;                                                      // the table is only for choosing a row; the SELECTED card edits
     NSInteger row = _table.clickedRow, colIdx = _table.clickedColumn;
     if (row < 0 || colIdx < 0 || colIdx >= (NSInteger)_table.tableColumns.count) return;
     NSString* ident = _table.tableColumns[(NSUInteger)colIdx].identifier;
@@ -7078,6 +7338,7 @@ static NSWindow* sAboutWindow = nil;
 - (BOOL)tableView:(NSTableView*)tv shouldEditTableColumn:(NSTableColumn*)col row:(NSInteger)row {
     if (tv == _meterTable)
         return [self metersEditable] && ([col.identifier isEqualToString:@"mCheck"] || [col.identifier isEqualToString:@"mName"]);
+    return NO;                                                   // the parameter table is only for choosing a row; the SELECTED card edits
     NSString* colId = col.identifier;
     row = [self realRow:row];
     if (!_entries.empty() && isFakeRow(_entries[_cur], row) &&      // FakeThreshold row: only value/minValue/maxValue can be changed
@@ -7106,11 +7367,7 @@ static NSWindow* sAboutWindow = nil;
 
 - (NSCell*)tableView:(NSTableView*)tv dataCellForTableColumn:(NSTableColumn*)col row:(NSInteger)row {
     if (!col) return nil;
-    if ([col.identifier isEqualToString:@"mapsTo"] && !_entries.empty()) {
-        [self rebuildMapsToMenu];
-        [self refreshMapsToStrikesForRow:[self realRow:row]];
-        return _mapsToCell;
-    }
+    if ([col.identifier isEqualToString:@"mapsTo"] && !_entries.empty()) [self rebuildMapsToMenu];
     return [col dataCellForRow:row];
 }
 
@@ -7135,13 +7392,7 @@ static NSWindow* sAboutWindow = nil;
         NSString* s = [NSString stringWithUTF8String:p.name.c_str()];
         return s ? s : @"";
     }
-    if ([ident isEqualToString:@"mapsTo"]) {
-        if (p.mapsTo.empty()) return @0;
-        const std::vector<std::string>& items = mapsToItems([self currentMapTypeIndex]);
-        for (size_t k = 0; k < items.size(); ++k)
-            if (items[k] == p.mapsTo) return @((NSInteger)k + 1);
-        return @0;   // not in the list (kept in the file until the user changes it)
-    }
+    if ([ident isEqualToString:@"mapsTo"]) return [NSString stringWithUTF8String:p.mapsTo.c_str()] ?: @"";
     if ([ident isEqualToString:@"displayName"]) {
         NSString* s = [NSString stringWithUTF8String:p.displayName.c_str()];
         return s ? s : @"";
@@ -7160,11 +7411,7 @@ static NSWindow* sAboutWindow = nil;
             if (p.setValueForDisplay == kSetValueForDisplayValues[i]) return @(i + 1);
         return p.setValueForDisplay.empty() ? @0 : @(kSetValueForDisplayCount + 2);   // blank, or the extra item with an own / wrong value
     }
-    if ([ident isEqualToString:@"knobMode"]) {
-        for (NSInteger i = 0; i < kKnobModeCount; ++i)
-            if (p.knobMode == kKnobModes[i]) return @(i + 1);
-        return @0;   // blank (also used for an unknown mode in a loaded file, which is kept until changed)
-    }
+    if ([ident isEqualToString:@"knobMode"]) return [NSString stringWithUTF8String:p.knobMode.c_str()] ?: @"";
     if (p.missValue) return @"";
     return [NSString stringWithUTF8String:num(p.value).c_str()];
 }
