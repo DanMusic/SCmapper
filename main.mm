@@ -2422,6 +2422,107 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
 }
 @end
 
+// ---------- Window chrome: flat bars, cards, sidebar items ----------
+// A flat view with a fill colour and an optional 1 px line on one edge (toolbar: bottom, sidebar: right).
+@interface SCFillView : NSView
+@property (strong) NSColor* fillColor;
+@property (assign) NSInteger lineEdge;        // 0 none, 1 bottom, 2 right
+@property (assign) BOOL dragsWindow;
+@end
+@implementation SCFillView
+- (BOOL)isOpaque { return NO; }
+- (BOOL)mouseDownCanMoveWindow { return _dragsWindow; }
+- (void)drawRect:(NSRect)r {
+    const NSRect b = self.bounds;
+    if (_fillColor) { [_fillColor setFill]; NSRectFill(b); }
+    if (_lineEdge) {
+        [SC_LINE setFill];
+        NSRectFill(_lineEdge == 1 ? NSMakeRect(0, 0, b.size.width, 1) : NSMakeRect(b.size.width - 1, 0, 1, b.size.height));
+    }
+}
+@end
+
+// A rounded card: panel colour with a thin line round it (Settings page, status box).
+@interface SCCardView : NSView
+@property (assign) CGFloat radius;
+@end
+@implementation SCCardView
+- (BOOL)isOpaque { return NO; }
+- (void)drawRect:(NSRect)r {
+    NSBezierPath* p = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 0.5, 0.5) xRadius:(_radius > 0 ? _radius : 12) yRadius:(_radius > 0 ? _radius : 12)];
+    [SC_PANEL setFill];
+    [p fill];
+    [SC_LINE setStroke];
+    p.lineWidth = 1;
+    [p stroke];
+}
+@end
+
+// A view whose y axis runs downwards (easier to lay out a page from the top).
+@interface SCFlippedView : NSView
+@end
+@implementation SCFlippedView
+- (BOOL)isFlipped { return YES; }
+@end
+
+// One line of the sidebar: icon, name and (for the lists) a count. The selected one gets a card behind it.
+@interface SCSideItem : NSView
+@property (copy) NSString* title;
+@property (copy) NSString* countText;
+@property (strong) NSImage* icon;
+@property (assign) BOOL selected;
+@property (copy) void (^onClick)(void);
+@end
+@implementation SCSideItem {
+    NSImageView* _iv;
+    NSTextField* _tl;
+    NSTextField* _cl;
+}
+- (instancetype)initWithFrame:(NSRect)f {
+    self = [super initWithFrame:f];
+    if (self) {
+        const CGFloat h = f.size.height;
+        _iv = [[NSImageView alloc] initWithFrame:NSMakeRect(10, (h - 16) / 2, 16, 16)];
+        _iv.imageScaling = NSImageScaleProportionallyUpOrDown;
+        [self addSubview:_iv];
+        _tl = [NSTextField labelWithString:@""];
+        _tl.frame = NSMakeRect(36, (h - 17) / 2, f.size.width - 36 - 46, 17);
+        _tl.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self addSubview:_tl];
+        _cl = [NSTextField labelWithString:@""];
+        _cl.frame = NSMakeRect(f.size.width - 52, (h - 16) / 2, 42, 16);
+        _cl.alignment = NSTextAlignmentRight;
+        _cl.font = [NSFont systemFontOfSize:12];
+        [self addSubview:_cl];
+        [self refreshLook];
+    }
+    return self;
+}
+- (BOOL)acceptsFirstMouse:(NSEvent*)e { return YES; }
+- (NSView*)hitTest:(NSPoint)p { return [self.superview mouse:p inRect:self.frame] ? self : nil; }     // the labels inside do not take the click
+- (void)mouseDown:(NSEvent*)e { if (self.onClick) self.onClick(); }
+- (void)refreshLook {
+    _tl.stringValue = _title ?: @"";
+    _tl.font = [NSFont systemFontOfSize:13 weight:_selected ? NSFontWeightSemibold : NSFontWeightRegular];
+    _tl.textColor = _selected ? SC_TEXT : SC_SECOND;
+    _cl.stringValue = _countText ?: @"";
+    _cl.textColor = SC_SECOND;
+    _iv.image = _icon;
+    _iv.contentTintColor = _selected ? SC_TEXT : SC_SECOND;
+    [self setNeedsDisplay:YES];
+}
+- (void)setTitle:(NSString*)t { _title = [t copy]; [self refreshLook]; }
+- (void)setCountText:(NSString*)t { _countText = [t copy]; [self refreshLook]; }
+- (void)setIcon:(NSImage*)i { _icon = i; [self refreshLook]; }
+- (void)setSelected:(BOOL)s { _selected = s; [self refreshLook]; }
+- (void)drawRect:(NSRect)r {
+    if (_selected) {
+        [SC_CARD setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:8 yRadius:8] fill];
+    }
+}
+@end
+
 // A Console 1 control in the LEARN panel: a knob (or a button) with its name under it.
 // free = grey, used = green with the id of the parameter, waiting = orange with a glow (it gets the next control that is moved),
 // state 3 = an empty place of the hardware grid (only drawn faintly).
@@ -2677,9 +2778,25 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSPopUpButton* _plVendor;
     NSButton* _plScanBtn;
     NSTextField* _plTitle;
-    BOOL _plMode;                     // NO = list of maps, YES = list of installed plugins (Load plugin...)
+    BOOL _plMode;                     // NO = list of maps, YES = list of installed plugins (Plugins in the sidebar)
     NSScrollView* _plScroll;
-    NSButton* _plLoadBtn;             // Load plugin... / Cancel
+    SCFillView* _toolbar;             // unified toolbar: page name, status, buttons
+    SCFillView* _sidebar;             // Maps / Plugins / Settings / Guide
+    SCCardView* _statusBox;           // the rounded box in the toolbar that holds the status line
+    NSTextField* _pageTitle;
+    NSView* _body;                    // the area right of the sidebar
+    NSView* _rootScaled;              // the editor (laid out in its own units and drawn scaled inside _body)
+    NSView* _settingsPage;
+    SCSideItem* _sbMaps;
+    SCSideItem* _sbPlugins;
+    SCSideItem* _sbSettings;
+    SCSideItem* _sbGuide;
+    NSInteger _page;                  // 0 = Maps, 1 = Plugins, 2 = Settings
+    NSInteger _countMaps;
+    NSInteger _countPlugs;
+    BOOL _countsInit;
+    NSPopUpButton* _setAppearancePopup;
+    NSSwitch* _setHelpSwitch;
     NSButton* _plJsonBtn;             // Open JSON... (the maps list only)
     NSButton* _plFolderBtn;           // Show maps folder (the maps list only; the plugin list has Scan for plugins in the same place)
 }
@@ -2688,10 +2805,13 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     const CGFloat W = 1690, H = 900;
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                           styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                                                     NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
+                                                     NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
+                                                     NSWindowStyleMaskFullSizeContentView)
                                             backing:NSBackingStoreBuffered
                                               defer:NO];
     _window.title = @"SCmapper";
+    _window.titlebarAppearsTransparent = YES;                    // our own toolbar sits under the traffic lights
+    _window.titleVisibility = NSWindowTitleHidden;
     _window.delegate = self;                                    // windowShouldClose: asks about unsaved changes
     _window.minSize = NSMakeSize(960, 380);
     [_window center];
@@ -3215,7 +3335,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
             body = @"A folder cannot be opened. Drop one .json file at a time.\n\nTo test all the files in a folder, use File > Check Folder of .json Files.";
         } else if ([urls[0].pathExtension caseInsensitiveCompare:@"json"] != NSOrderedSame) {
             title = @"Only .json files";
-            body = [NSString stringWithFormat:@"\"%@\" is not a .json file.\n\nOnly .json files can be opened this way. A plugin is chosen from the list with Load plugin.", urls[0].lastPathComponent];
+            body = [NSString stringWithFormat:@"\"%@\" is not a .json file.\n\nOnly .json files can be opened this way. A plugin is chosen from the list under Plugins in the sidebar.", urls[0].lastPathComponent];
         }
     }
     if (title) {
@@ -3387,13 +3507,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _plScroll = sv;
     [panel addSubview:sv];
 
-    _plLoadBtn = [NSButton buttonWithTitle:@"Load plugin..." target:self action:@selector(loadPluginToggled:)];
-    CGFloat half = (LEFT - 32 - 8) / 2;
-    _plLoadBtn.frame = NSMakeRect(16, 10, half, 32);
-    _plLoadBtn.autoresizingMask = NSViewMaxYMargin;
-    [panel addSubview:_plLoadBtn];
     _plJsonBtn = [NSButton buttonWithTitle:@"Open JSON..." target:self action:@selector(plJsonClicked:)];
-    _plJsonBtn.frame = NSMakeRect(16 + half + 8, 10, half, 32);
+    _plJsonBtn.frame = NSMakeRect(16, 10, LEFT - 32, 32);
     _plJsonBtn.autoresizingMask = NSViewMaxYMargin;
     [panel addSubview:_plJsonBtn];
     _plScanBtn = [NSButton buttonWithTitle:@"Scan for plugins" target:self action:@selector(scanInstalled:)];
@@ -3420,25 +3535,241 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [self scaleLayoutW:W + LEFT - 16 H:H in:c];
 }
 
-// Everything is laid out in LW x H and drawn scaled to the window, which keeps its proportions when it is resized.
+// The editor is laid out in LW x H units and drawn scaled (uniformly, centred) inside the area right of the sidebar.
+// The toolbar and the sidebar have a fixed size and are laid out for real.
 - (void)scaleLayoutW:(CGFloat)LW H:(CGFloat)H in:(NSView*)c {
+    const CGFloat SB = 196, TB = 52;                                      // sidebar width, toolbar height
     NSView* root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, LW, H)];
     root.autoresizesSubviews = NO;
     NSArray<NSView*>* subs = [c.subviews copy];
     for (NSView* v in subs) { [v removeFromSuperview]; [root addSubview:v]; }
-    c.autoresizesSubviews = NO;
-    [c addSubview:root];
-    NSSize logical = NSMakeSize(LW, H);
-    _window.contentAspectRatio = logical;
-    _window.contentMinSize = NSMakeSize(LW * 0.5, H * 0.5);
-    void (^fit)(void) = ^{ root.frame = c.bounds; [root setBoundsSize:logical]; root.needsDisplay = YES; };
+    _rootScaled = root;
+
+    NSRect vis = [NSScreen mainScreen].visibleFrame;                       // a small screen: start smaller
+    const CGFloat sc = MIN(1.0, MIN((vis.size.width - SB) / LW, (vis.size.height - 40 - TB) / H));
+    [_window setContentSize:NSMakeSize(SB + LW * sc, TB + H * sc)];
+    c.autoresizesSubviews = YES;
+    const NSRect cb = c.bounds;
+
+    _body = [[NSView alloc] initWithFrame:NSMakeRect(SB, 0, cb.size.width - SB, cb.size.height - TB)];
+    _body.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    _body.autoresizesSubviews = NO;
+    [c addSubview:_body];
+    [_body addSubview:root];
+    [self buildSettingsPage];
+
+    // ---- toolbar
+    _toolbar = [[SCFillView alloc] initWithFrame:NSMakeRect(0, cb.size.height - TB, cb.size.width, TB)];
+    _toolbar.fillColor = SC_BG;
+    _toolbar.lineEdge = 1;
+    _toolbar.dragsWindow = YES;
+    _toolbar.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+    [c addSubview:_toolbar];
+    _pageTitle = [NSTextField labelWithString:@"Maps"];
+    _pageTitle.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+    _pageTitle.textColor = SC_TEXT;
+    [_toolbar addSubview:_pageTitle];
+    _statusBox = [[SCCardView alloc] initWithFrame:NSMakeRect(250, 7, 500, 38)];
+    _statusBox.radius = 9;
+    [_toolbar addSubview:_statusBox];
+    [_status removeFromSuperview];
+    _status.alignment = NSTextAlignmentCenter;
+    _status.font = [NSFont systemFontOfSize:12];
+    _status.autoresizingMask = NSViewNotSizable;
+    [_statusBox addSubview:_status];
+    for (NSView* v in @[_guiBtn, _learnBtn, _undoBtn, _redoBtn, _saveBtn]) {          // the buttons that belong to the whole file
+        [v removeFromSuperview];
+        v.autoresizingMask = NSViewNotSizable;
+        [_toolbar addSubview:v];
+    }
+    _saveBtn.bezelColor = SC_ACCENT;                                                  // Save is the main button
+    _saveBtn.attributedTitle = [[NSAttributedString alloc] initWithString:@"Save..." attributes:@{
+        NSFontAttributeName: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor whiteColor] }];
+
+    // ---- sidebar
+    const CGFloat sbH = cb.size.height - TB;
+    _sidebar = [[SCFillView alloc] initWithFrame:NSMakeRect(0, 0, SB, sbH)];
+    _sidebar.fillColor = SC_SIDEBAR;
+    _sidebar.lineEdge = 2;
+    _sidebar.autoresizingMask = NSViewHeightSizable | NSViewMaxXMargin;
+    [c addSubview:_sidebar];
+    NSTextField* head = [NSTextField labelWithString:@"MAKE MAPS"];
+    head.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+    head.textColor = SC_SECOND;
+    head.frame = NSMakeRect(20, sbH - 14 - 22, SB - 40, 16);
+    head.autoresizingMask = NSViewMinYMargin;
+    [_sidebar addSubview:head];
+    __weak AppDelegate* ws = self;
+    SCSideItem* (^mk)(NSString*, NSString*, CGFloat, BOOL, void (^)(void)) =
+        ^SCSideItem*(NSString* title, NSString* symbol, CGFloat top, BOOL atBottom, void (^click)(void)) {
+            SCSideItem* it = [[SCSideItem alloc] initWithFrame:NSMakeRect(10, atBottom ? 12 : sbH - top - 32, SB - 20, 32)];
+            it.autoresizingMask = atBottom ? NSViewMaxYMargin : NSViewMinYMargin;
+            it.title = title;
+            if (@available(macOS 11.0, *)) it.icon = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+            it.onClick = click;
+            [self->_sidebar addSubview:it];
+            return it;
+        };
+    _sbMaps = mk(@"Maps", @"list.bullet", 44, NO, ^{ [ws selectPage:0]; });
+    _sbPlugins = mk(@"Plugins", @"puzzlepiece", 78, NO, ^{ [ws selectPage:1]; });
+    _sbSettings = mk(@"Settings", @"gearshape", 130, NO, ^{ [ws selectPage:2]; });
+    _sbGuide = mk(@"Guide", @"questionmark.circle", 0, YES, ^{ [ws openGuide:nil]; });
+    [_helpTexts setObject:@"Your maps: the .json files in the Softube SCMaps folder. Click one in the list to open it." forKey:_sbMaps];
+    [_helpTexts setObject:@"The installed VST3 plugins. Choose one in the list to make a map for it." forKey:_sbPlugins];
+    [_helpTexts setObject:@"Appearance (Automatic, Dark or Light), the help hints and shortcuts to your folders. Shortcut: Cmd+," forKey:_sbSettings];
+    [_helpTexts setObject:@"Open the guide in your browser. Shortcut: Cmd+?" forKey:_sbGuide];
+    [self updateSidebarCounts];
+
+    _window.contentMinSize = NSMakeSize(SB + LW * 0.5, TB + H * 0.5);
+    void (^fit)(void) = ^{
+        AppDelegate* d = ws;
+        if (!d) return;
+        const NSRect bb = d->_body.bounds;
+        const CGFloat s = MIN(bb.size.width / LW, bb.size.height / H);
+        const NSSize sz = NSMakeSize(floor(LW * s), floor(H * s));
+        d->_rootScaled.frame = NSMakeRect(floor((bb.size.width - sz.width) / 2), floor((bb.size.height - sz.height) / 2), sz.width, sz.height);
+        [d->_rootScaled setBoundsSize:NSMakeSize(LW, H)];
+        d->_rootScaled.needsDisplay = YES;
+        d->_settingsPage.frame = bb;
+        [d layoutToolbar];
+    };
     [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidResizeNotification object:_window queue:nil
                                                   usingBlock:^(NSNotification* note) { fit(); }];
-    NSRect vis = [NSScreen mainScreen].visibleFrame;                       // a small screen: start smaller
-    CGFloat sc = MIN(1.0, MIN(vis.size.width / LW, (vis.size.height - 40) / H));
-    [_window setContentSize:NSMakeSize(LW * sc, H * sc)];
     fit();
+    [self applyPage];
     [_window center];
+}
+
+// The toolbar: page name at the left, the status in a rounded box in the middle, the buttons at the right.
+- (void)layoutToolbar {
+    if (!_toolbar) return;
+    const NSRect b = _toolbar.bounds;
+    CGFloat x = b.size.width - 14;
+    NSArray<NSView*>* vs = @[_saveBtn, _redoBtn, _undoBtn, _learnBtn, _guiBtn];
+    const CGFloat ws[] = { 100, 36, 36, 90, 150 }, gaps[] = { 12, 4, 14, 8, 18 };
+    for (NSUInteger i = 0; i < vs.count; ++i) {
+        x -= ws[i];
+        vs[i].frame = NSMakeRect(x, floor((b.size.height - 32) / 2), ws[i], 32);
+        x -= gaps[i];
+    }
+    const CGFloat bx = 250, bw = MAX(160.0, x - bx);
+    _statusBox.frame = NSMakeRect(bx, floor((b.size.height - 38) / 2), bw, 38);
+    _status.frame = NSMakeRect(12, 11, bw - 24, 16);
+    _pageTitle.frame = NSMakeRect(84, floor((b.size.height - 20) / 2), 160, 20);
+}
+
+- (void)updateSidebarCounts {
+    _sbMaps.countText = [NSString stringWithFormat:@"%ld", (long)_countMaps];
+    _sbPlugins.countText = [NSString stringWithFormat:@"%ld", (long)_countPlugs];
+}
+
+// Shows the page that _page names: the editor (Maps or Plugins list) or the Settings page.
+- (void)applyPage {
+    const BOOL st = (_page == 2);
+    _rootScaled.hidden = st;
+    _settingsPage.hidden = !st;
+    _pageTitle.stringValue = st ? @"Settings" : (_page == 1 ? @"Plugins" : @"Maps");
+    _sbMaps.selected = (_page == 0);
+    _sbPlugins.selected = (_page == 1);
+    _sbSettings.selected = st;
+    if (st) {
+        [_setAppearancePopup selectItemWithTag:scAppearanceIndex()];
+        _setHelpSwitch.state = _helpOn ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+}
+
+- (void)selectPage:(NSInteger)p {
+    if (p == 2) { _page = 2; [self applyPage]; return; }
+    if ((p == 1) == _plMode) { _page = p; [self applyPage]; return; }
+    [self setPluginMode:(p == 1)];                                         // sets _page and shows it
+    _plList.ignoreBefore = [NSProcessInfo processInfo].systemUptime;
+}
+- (void)showSettings:(id)sender { [self selectPage:2]; }
+- (void)leaveSettings {                                                    // a map or plugin is opened: show the editor
+    if (_page != 2) return;
+    _page = _plMode ? 1 : 0;
+    [self applyPage];
+}
+
+// ---------- Settings page ----------
+- (void)buildSettingsPage {
+    SCFlippedView* pg = [[SCFlippedView alloc] initWithFrame:_body.bounds];
+    pg.hidden = YES;
+    const CGFloat x = 28, w = 560;
+    CGFloat y = 24;
+    NSTextField* (^text)(NSString*, NSFont*, NSColor*, NSRect) = ^NSTextField*(NSString* t, NSFont* f, NSColor* col, NSRect r) {
+        NSTextField* l = [NSTextField labelWithString:t];
+        l.font = f; l.textColor = col; l.frame = r;
+        l.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        [pg addSubview:l];
+        return l;
+    };
+    text(@"Settings", [NSFont boldSystemFontOfSize:22], SC_TEXT, NSMakeRect(x, y, w, 28));
+    text(@"How SCmapper looks and behaves", [NSFont systemFontOfSize:13], SC_SECOND, NSMakeRect(x, y + 32, w, 18));
+    y += 70;
+    NSFont* secF = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
+    SCCardView* (^card)(CGFloat, CGFloat) = ^SCCardView*(CGFloat top, CGFloat h) {
+        SCCardView* cv = [[SCCardView alloc] initWithFrame:NSMakeRect(x, top, w, h)];
+        [pg addSubview:cv];
+        return cv;
+    };
+    // Appearance
+    text(@"APPEARANCE", secF, SC_SECOND, NSMakeRect(x, y, w, 14));
+    y += 20;
+    card(y, 46);
+    text(@"Appearance", [NSFont systemFontOfSize:13], SC_TEXT, NSMakeRect(x + 16, y + 14, 200, 18));
+    _setAppearancePopup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(x + w - 16 - 170, y + 9, 170, 28) pullsDown:NO];
+    [_setAppearancePopup addItemsWithTitles:@[@"Automatic", @"Dark", @"Light"]];
+    for (NSInteger i = 0; i < 3; ++i) [_setAppearancePopup itemAtIndex:i].tag = i;
+    [_setAppearancePopup selectItemWithTag:scAppearanceIndex()];
+    _setAppearancePopup.target = self;
+    _setAppearancePopup.action = @selector(settingsAppearanceChanged:);
+    [pg addSubview:_setAppearancePopup];
+    [_helpTexts setObject:@"Automatic follows the appearance of macOS. Dark and Light always use that look." forKey:_setAppearancePopup];
+    y += 46 + 22;
+    // Help
+    text(@"HELP", secF, SC_SECOND, NSMakeRect(x, y, w, 14));
+    y += 20;
+    card(y, 46);
+    text(@"Show a hint when the pointer is over a button, field or column", [NSFont systemFontOfSize:13], SC_TEXT, NSMakeRect(x + 16, y + 14, w - 90, 18));
+    _setHelpSwitch = [[NSSwitch alloc] initWithFrame:NSMakeRect(x + w - 16 - 38, y + 12, 38, 22)];
+    _setHelpSwitch.state = _helpOn ? NSControlStateValueOn : NSControlStateValueOff;
+    _setHelpSwitch.target = self;
+    _setHelpSwitch.action = @selector(settingsHelpChanged:);
+    [pg addSubview:_setHelpSwitch];
+    y += 46 + 22;
+    // Your files
+    text(@"YOUR FILES", secF, SC_SECOND, NSMakeRect(x, y, w, 14));
+    y += 20;
+    card(y, 92);
+    SCFillView* sep = [[SCFillView alloc] initWithFrame:NSMakeRect(x + 1, y + 46, w - 2, 1)];
+    sep.fillColor = SC_LINE;
+    [pg addSubview:sep];
+    text(@"Maps folder \u00B7 ~/Library/Application Support/Softube/SCMaps", [NSFont systemFontOfSize:13], SC_TEXT, NSMakeRect(x + 16, y + 14, w - 150, 18));
+    text(@"Backups of maps you changed", [NSFont systemFontOfSize:13], SC_TEXT, NSMakeRect(x + 16, y + 60, w - 150, 18));
+    NSButton* b1 = [NSButton buttonWithTitle:@"Show in Finder" target:self action:@selector(showMapsFolder:)];
+    b1.frame = NSMakeRect(x + w - 16 - 112, y + 8, 112, 30);
+    [pg addSubview:b1];
+    NSButton* b2 = [NSButton buttonWithTitle:@"Show in Finder" target:self action:@selector(showBackupsFolder:)];
+    b2.frame = NSMakeRect(x + w - 16 - 112, y + 54, 112, 30);
+    [pg addSubview:b2];
+    [_helpTexts setObject:@"Open the SCMaps folder in Finder. There you can copy the maps for your own backup, or delete one. Console 1 reads every .json file in that folder, so do not put other files there." forKey:b1];
+    [_helpTexts setObject:@"Open the folder with the older versions of the maps you have saved over. File > Restore from Backup... brings one back." forKey:b2];
+    y += 92 + 14;
+    text(@"SCmapper only writes map files to the maps folder. Nothing else is ever added there.", [NSFont systemFontOfSize:12], SC_SECOND, NSMakeRect(x, y, w, 16));
+    [_body addSubview:pg];
+    _settingsPage = pg;
+}
+- (void)settingsAppearanceChanged:(NSPopUpButton*)p { [self setAppearanceMode:p.selectedItem]; }
+- (void)settingsHelpChanged:(NSSwitch*)sw {
+    _helpBtn.state = sw.state;
+    [self helpToggled:nil];
+}
+- (void)showBackupsFolder:(id)sender {
+    NSString* dir = [scSupportDir() stringByAppendingPathComponent:@"Backups"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:dir isDirectory:YES]];
+    [self setStatusText:@"The backups folder is open in Finder."];
 }
 
 - (void)applicationDidBecomeActive:(NSNotification*)n { [self reloadPluginList]; }     // maps may have been added or removed
@@ -3446,6 +3777,9 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 - (void)reloadPluginList {
     if (!_plList) return;
     NSArray<NSDictionary*>* all = _plMode ? scInstalledPlugins() : scMapList();
+    if (!_countsInit) { _countsInit = YES; _countMaps = (NSInteger)scMapList().count; _countPlugs = (NSInteger)scInstalledPlugins().count; }
+    if (_plMode) _countPlugs = (NSInteger)all.count; else _countMaps = (NSInteger)all.count;
+    [self updateSidebarCounts];
     NSDictionary* mi = scMapIndex();
     NSSet* mapIds = mi[@"ids"];
     NSSet* mapNames = mi[@"names"];
@@ -3509,9 +3843,10 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     }
 }
 
-// Switches between the list of maps and the list of installed plugins (Load plugin... / Cancel).
+// Switches between the list of maps and the list of installed plugins (Maps / Plugins in the sidebar).
 - (void)setPluginMode:(BOOL)on {
     _plMode = on;
+    _page = on ? 1 : 0;
     _plSearch.stringValue = @"";
     [_plVendor removeAllItems]; [_plVendor addItemWithTitle:@"All vendors"];
     NSString* rememberedVendor = on ? _vendorPlugs : _vendorMaps;
@@ -3520,26 +3855,19 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         [_plVendor selectItemWithTitle:rememberedVendor];
     }
     [_plTable tableColumnWithIdentifier:@"c"].hidden = !on;
-    _plLoadBtn.title = on ? @"Cancel" : @"Load plugin...";
     _plJsonBtn.hidden = on;                                      // Open JSON... is for the maps list only
-    {
-        const CGFloat full = _plScroll.frame.size.width, half = (full - 8) / 2;
-        NSRect lf = _plLoadBtn.frame;
-        lf.size.width = on ? full : half;
-        _plLoadBtn.frame = lf;
-    }
     _plScanBtn.hidden = !on;
     _plFolderBtn.hidden = on;
     CGFloat ph = _plScroll.superview.bounds.size.height, y0 = 86;
     _plScroll.frame = NSMakeRect(16, y0, _plScroll.frame.size.width, ph - y0 - 106);
     [self updatePluginHelp];
     [self reloadPluginList];
+    [self applyPage];
     if (on) {
         [self setStatusText:@"Choose a plugin to make its map. Scan for plugins finds new ones."];
         if (![[NSFileManager defaultManager] fileExistsAtPath:scInstalledFile()]) [self scanInstalled:nil];
     }
 }
-- (void)loadPluginToggled:(id)sender { [self setPluginMode:!_plMode]; _plList.ignoreBefore = [NSProcessInfo processInfo].systemUptime; }
 - (void)plJsonClicked:(id)sender {
     [self openJson:nil];
     [self reloadPluginList];
@@ -3555,8 +3883,6 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_helpTexts setObject:@"Show only the plugins from one vendor." forKey:_plVendor];
     [_helpTexts setObject:_plMode ? @"The installed VST3 plugins. Click one to open it and read its parameters. A tick means it already has a map."
                                   : @"Your maps (the .json files in the Softube SCMaps folder). Click one to open it. The map that is open is highlighted." forKey:_plTable];
-    [_helpTexts setObject:_plMode ? @"Cancel: go back to the list of your maps."
-                                  : @"Load plugin: choose a plugin from the list of installed plugins and make a map for it." forKey:_plLoadBtn];
     [_helpTexts setObject:@"Open JSON: choose a .json map file yourself, for example one outside the SCMaps folder." forKey:_plJsonBtn];
     [_helpTexts setObject:@"Find the installed VST3 plugins again. Only new or updated plugins are read, so it is quick." forKey:_plScanBtn];
     [_helpTexts setObject:@"Open the SCMaps folder in Finder. There you can copy the maps for your own backup, or delete one. Console 1 reads every .json file in that folder, so do not put other files there." forKey:_plFolderBtn];
@@ -4458,6 +4784,7 @@ static NSWindow* sAboutWindow = nil;
     _helpLast = nil;
     [self updateHelpButtonLook];
     [self setHelpText:_helpOn ? kHelpDefault : @""];
+    _setHelpSwitch.state = _helpOn ? NSControlStateValueOn : NSControlStateValueOff;
 }
 
 - (void)updateHelpButtonLook {
@@ -4606,6 +4933,7 @@ static NSWindow* sAboutWindow = nil;
     [[NSUserDefaults standardUserDefaults] setObject:modes[MAX(0, MIN(2, (int)item.tag))] forKey:@"Appearance"];
     scApplyAppearance();
     _window.backgroundColor = SC_BG;
+    [_setAppearancePopup selectItemWithTag:scAppearanceIndex()];
     for (NSWindow* w in NSApp.windows) { [w.contentView setNeedsDisplay:YES]; [w displayIfNeeded]; }
 }
 
@@ -7123,6 +7451,7 @@ static NSWindow* sAboutWindow = nil;
 // Opens the plugin in the file at path (nil = nothing). className picks one plugin when the file holds several.
 - (void)openPluginAtPath:(NSString*)path className:(NSString*)cn {
     [self setButtonsEnabled:NO];
+    if (path) [self leaveSettings];
     if (path && ![self confirmDiscardChanges]) { [self setStatusText:@"Cancelled - nothing was opened."]; path = nil; }
     if (path) {
         std::vector<std::string> names;
@@ -7193,6 +7522,7 @@ static NSWindow* sAboutWindow = nil;
 // Opens a .json file (the dialog, drag and drop and the Dock all use this). nil = nothing was chosen.
 - (void)openJsonAtPath:(NSString*)path {
     [self setButtonsEnabled:NO];
+    if (path) [self leaveSettings];
     if (path && ![self confirmDiscardChanges]) { [self setStatusText:@"Cancelled - nothing was opened."]; path = nil; }
     if (path) {
         std::vector<Entry> parsed;
@@ -7580,6 +7910,9 @@ int main(int argc, const char* argv[]) {
         NSMenu* appMenu = [[NSMenu alloc] initWithTitle:@"SCmapper"];
         NSMenuItem* miAbout = [appMenu addItemWithTitle:@"About SCmapper" action:@selector(showAbout:) keyEquivalent:@""];
         miAbout.target = d;
+        [appMenu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem* miSettings = [appMenu addItemWithTitle:@"Settings\u2026" action:@selector(showSettings:) keyEquivalent:@","];
+        miSettings.target = d;
         [appMenu addItem:[NSMenuItem separatorItem]];
         [appMenu addItemWithTitle:@"Hide SCmapper" action:@selector(hide:) keyEquivalent:@"h"];
         NSMenuItem* hideOthers = [appMenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];

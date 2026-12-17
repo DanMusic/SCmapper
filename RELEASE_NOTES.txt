@@ -7,6 +7,9 @@ SCmapper release notes
   standard VST3 folders, so a map for a plugin anywhere else could never be loaded. Plugins are chosen from the list.
 - New look: the same palette as C1 MIDI and Plugin Scanner, with a macOS-blue accent (orange is now only for warnings).
   View > Appearance lets you choose Automatic (follows macOS), Dark or Light. The app is no longer always dark.
+- New window frame: a toolbar on top (page name, status line, Open plugin GUI, LEARN, undo, redo, Save) and a sidebar
+  with Maps, Plugins, Settings and Guide. "Load plugin..." is now Plugins in the sidebar.
+- New Settings page (Cmd+,): Appearance, help hints, and shortcuts to the maps folder and the backups folder.
 
 1.0.1 - 12 December 2026
 ----------------------------
