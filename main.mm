@@ -523,6 +523,8 @@ static NSString* desktopPath() {
 
 // VST3SCMap_<pluginName>_Alt.json
 // The folder for "Save to SCMaps folder" (made if it does not exist). nil = it could not be made.
+static CGFloat sEditorLW = 0, sEditorH = 0;      // size of the editor in its own units (set when the window is built)
+
 static NSString* scMapsFolder() {
     NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Softube/SCMaps"];
     NSError* err = nil;
@@ -3539,6 +3541,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 // The toolbar and the sidebar have a fixed size and are laid out for real.
 - (void)scaleLayoutW:(CGFloat)LW H:(CGFloat)H in:(NSView*)c {
     const CGFloat SB = 196, TB = 52;                                      // sidebar width, toolbar height
+    sEditorLW = LW; sEditorH = H;
     NSView* root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, LW, H)];
     root.autoresizesSubviews = NO;
     NSArray<NSView*>* subs = [c.subviews copy];
@@ -4917,6 +4920,16 @@ static NSWindow* sAboutWindow = nil;
 }
 
 // The close button of the main window: ask first, so "Cancel" keeps the window (and the app) as it was
+// While the window is dragged larger or smaller it keeps the proportions of the editor (the sidebar and toolbar have a fixed size).
+- (NSSize)windowWillResize:(NSWindow*)sender toSize:(NSSize)frameSize {
+    if (sEditorLW <= 0 || sEditorH <= 0 || (sender.styleMask & NSWindowStyleMaskFullScreen)) return frameSize;
+    const CGFloat SB = 196, TB = 52;
+    const NSSize c = [sender contentRectForFrameRect:NSMakeRect(0, 0, frameSize.width, frameSize.height)].size;
+    const CGFloat k = MIN((c.width - SB) / sEditorLW, (c.height - TB) / sEditorH);
+    if (k <= 0) return frameSize;
+    return [sender frameRectForContentRect:NSMakeRect(0, 0, SB + sEditorLW * k, TB + sEditorH * k)].size;
+}
+
 - (BOOL)windowShouldClose:(NSWindow*)sender {
     if (sender != _window) return YES;
     if (![self confirmQuitWithUnsaved]) return NO;
