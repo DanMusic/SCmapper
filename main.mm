@@ -2583,9 +2583,9 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
         fill = scDyn(0xF4F4F7, 0x1F2024); cap = scDyn(0xD9DBE2, 0x3A3C44); line = scDyn(0xFFFFFF, 0x1F2024); ink = scDyn(0x1C1D21, 0xFFFFFF); labelColor = SC_TEXT; lw = 3;
     }
     else if (used) {                                                 // has a parameter: calm grey with the id
-        fill = scDyn(0x4A4D58, 0xC9CBD3); cap = scDyn(0x3A3C45, 0xB4B7C0); line = scDyn(0x8E92A0, 0x8A8E9A); ink = scDyn(0xFFFFFF, 0x1C1D21); labelColor = SC_TEXT; lw = 2.5;
+        fill = scDyn(0x2B2C31, 0xF4F4F7); cap = fill; line = SC_ACCENT; ink = SC_TEXT; labelColor = SC_TEXT; lw = 3;
     }
-    else { fill = scDyn(0x30323A, 0xE6E6EB); cap = scDyn(0x25272D, 0xD6D6DB); line = scDyn(0x6A6E79, 0xA8A8B0); ink = scDyn(0x8A8D96, 0x6E6E73); labelColor = [NSColor secondaryLabelColor]; lw = 2; }
+    else { fill = scDyn(0x2B2C31, 0xF4F4F7); cap = fill; line = scDyn(0x3A3B41, 0xC9C9CF); ink = scDyn(0x8A8D96, 0x6E6E73); labelColor = [NSColor secondaryLabelColor]; lw = 3; }
     if (self.shiftMode && !self.yellow && self.state != 3) line = scHex(0xF2A65A);
     if (self.bare) lw = MIN(lw, 2);
     NSRect kr = NSMakeRect(NSMidX(b) - d / 2, labelH + 3 + (full - d) / 2, d, d);
@@ -2606,7 +2606,7 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
     NSBezierPath* path = self.square ? [NSBezierPath bezierPathWithRoundedRect:kr xRadius:7 yRadius:7] : [NSBezierPath bezierPathWithOvalInRect:kr];
     [fill setFill]; [path fill];
     path.lineWidth = lw; [line setStroke]; [path stroke];
-    if (!self.square && !self.small && self.state != 3) {            // the cap of the knob
+    if (NO) {                                                        // (no cap: flat knobs like in the sketch)
         NSBezierPath* c = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, d * 0.2, d * 0.2)];
         [cap setFill]; [c fill];
     }
@@ -2617,7 +2617,7 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
         [inside drawAtPoint:NSMakePoint(NSMidX(kr) - sz.width / 2, NSMidY(kr) - sz.height / 2) withAttributes:at];
     }
     if (self.shiftDot && self.state != 3) {                          // this place also has a Shift function
-        const CGFloat r = self.bare ? 3.5 : 5;
+        const CGFloat r = self.bare ? 3.5 : 4;
         const NSRect dr = NSMakeRect(NSMaxX(kr) - r * 1.6, NSMaxY(kr) - r * 1.6, r * 2, r * 2);
         NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:dr];
         [scHex(0xF2A65A) setFill]; [dot fill];
@@ -6942,6 +6942,15 @@ static NSWindow* sAboutWindow = nil;
             [lg addSubview:t];
             x += 28 + tw + 18;
         }
+        {
+            NSTextField* hint = [NSTextField labelWithString:@"Option-click clears a control"];
+            hint.font = [NSFont systemFontOfSize:11];
+            hint.textColor = SC_DIM;
+            const CGFloat hw = ceil([hint.stringValue sizeWithAttributes:la].width) + 4;
+            hint.frame = NSMakeRect(x + 14, 5, hw, 16);
+            [lg addSubview:hint];
+            x += 14 + hw + 18;
+        }
         lg.frame = NSMakeRect(0, 0, x - 18, 26);
         [_ctlPage addSubview:lg];
         _ctlLegend = lg;
@@ -6959,7 +6968,7 @@ static NSWindow* sAboutWindow = nil;
     const NSRect b = _ctlPage.bounds;
     if (_ctlGrid && _ctlLW > 0 && _ctlLH > 0) {
         const CGFloat legH = _ctlLegend ? 40 : 0;
-        const CGFloat k = MAX(0.3, MIN(1.6, MIN((b.size.width - 40) / _ctlLW, (b.size.height - 40 - legH) / _ctlLH)));
+        const CGFloat k = MAX(0.3, MIN(1.25, MIN((b.size.width - 40) / _ctlLW, (b.size.height - 40 - legH) / _ctlLH)));
         const NSSize sz = NSMakeSize(floor(_ctlLW * k), floor(_ctlLH * k));
         _ctlGrid.frame = NSMakeRect(floor((b.size.width - sz.width) / 2), legH + floor((b.size.height - legH - sz.height) / 2), sz.width, sz.height);
         [_ctlGrid setBoundsSize:NSMakeSize(_ctlLW, _ctlLH)];
@@ -7002,6 +7011,11 @@ static NSWindow* sAboutWindow = nil;
         }
         k.idText = used ? [NSString stringWithFormat:@"%lld", usedId] : @"";
         k.title = used ? shown : @"";                                    // the name only when the control has a parameter
+        if (!used && k.small) {                                          // the keys have no row of their own: say which key it is
+            if ([k.name hasSuffix:@"LF_Type"]) k.title = @"Low type";
+            else if ([k.name hasSuffix:@"HF_Type"]) k.title = @"High type";
+            else if ([k.name isEqualToString:@"SHAPE_HardGate"]) k.title = @"Hard gate";
+        }
         k.toolTip = act;
         k.state = (_learnArmed && [_learnArmed isEqualToString:act]) ? 2 : (used ? 1 : 0);
         k.picked = [act isEqualToString:_ctlSel];
