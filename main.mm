@@ -1963,9 +1963,9 @@ static void scApplyAppearance(void) {
 - (void)beginEditingViewRow:(NSInteger)row column:(NSInteger)col;
 @end
 
-// The selected rows are tinted with the accent colour (macOS blue, in both appearances); drawn here because the system highlight is switched off
+// The selected rows are solid accent colour (macOS blue, in both appearances) with white text; drawn here because the system highlight is switched off
 static void scDrawSelection(NSTableView* tv, NSRect clip) {
-    [[SC_ACCENT colorWithAlphaComponent:0.30] setFill];
+    [SC_ACCENT setFill];
     [tv.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger r, BOOL* stop) {
         NSRectFillUsingOperation(NSIntersectionRect([tv rectOfRow:(NSInteger)r], clip), NSCompositingOperationSourceOver);
     }];
@@ -1981,7 +1981,7 @@ static void scDrawSelection(NSTableView* tv, NSRect clip) {
 - (void)drawRow:(NSInteger)row clipRect:(NSRect)clip {
     id<SCParamTableDragTarget> t = _dragTarget;
     if ([self isRowSelected:row]) {                              // selection drawn here (the system highlight is switched off)
-        [[SC_ACCENT colorWithAlphaComponent:0.30] setFill];
+        [SC_ACCENT setFill];
         NSRectFillUsingOperation(NSIntersectionRect([self rectOfRow:row], clip), NSCompositingOperationSourceOver);
     }
     for (NSString* cid in @[@"setValueForDisplay", @"id", @"name", @"value"]) {
@@ -2640,7 +2640,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 - (void)highlightSelectionInClipRect:(NSRect)clip { scDrawSelection(self, clip); }
 - (void)drawRow:(NSInteger)row clipRect:(NSRect)clip {           // the selection of the map list (the system highlight is switched off)
     if ([self isRowSelected:row]) {
-        [[SC_ACCENT colorWithAlphaComponent:0.30] setFill];
+        [SC_ACCENT setFill];
         NSRectFillUsingOperation(NSIntersectionRect([self rectOfRow:row], clip), NSCompositingOperationSourceOver);
     }
     [super drawRow:row clipRect:clip];
@@ -2661,6 +2661,10 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     return p[@"name"] ?: @"";
 }
 - (BOOL)tableView:(NSTableView*)tv shouldEditTableColumn:(NSTableColumn*)col row:(NSInteger)row { return NO; }
+- (void)tableView:(NSTableView*)tv willDisplayCell:(id)cell forTableColumn:(NSTableColumn*)col row:(NSInteger)row {
+    if ([cell isKindOfClass:[NSTextFieldCell class]])
+        ((NSTextFieldCell*)cell).textColor = [tv isRowSelected:row] ? [NSColor whiteColor] : [NSColor controlTextColor];
+}
 - (void)rowClicked:(NSTableView*)tv {
     NSEvent* ev = [NSApp currentEvent];
     if (ev && (ev.timestamp < self.ignoreBefore || ev.clickCount > 1)) return;     // queued up during loading, or the 2nd click of a double-click
@@ -6967,8 +6971,12 @@ static NSWindow* sAboutWindow = nil;
 
 - (void)tableView:(NSTableView*)tv willDisplayCell:(id)cell forTableColumn:(NSTableColumn*)col row:(NSInteger)row {
     if (tv != _meterTable) {
-        if ([col.identifier isEqualToString:@"value"] && [cell isKindOfClass:[NSTextFieldCell class]])
-            ((NSTextFieldCell*)cell).textColor = [self valueDiffersFromDefaultAtRow:row] ? SC_ACCENT : [NSColor controlTextColor];
+        if ([cell isKindOfClass:[NSTextFieldCell class]]) {
+            const BOOL sel = [tv isRowSelected:row];
+            NSColor* tc = sel ? [NSColor whiteColor] : [NSColor controlTextColor];
+            if ([col.identifier isEqualToString:@"value"] && !sel && [self valueDiffersFromDefaultAtRow:row]) tc = SC_ACCENT;
+            ((NSTextFieldCell*)cell).textColor = tc;
+        }
         if ([col.identifier isEqualToString:@"displayName"] && [cell isKindOfClass:[NSTextFieldCell class]]) {
             NSTextFieldCell* tc = (NSTextFieldCell*)cell;
             BOOL longName = NO;
