@@ -2354,16 +2354,14 @@ static NSArray<NSDictionary*>* scMapList() {
         if (!m[@"dn"] && !m[@"pn"] && !m[@"pid"]) continue;      // not a map
         // The plugin's real name (displayName is whatever the user chose, for example an x in front to sort it last in Console 1).
         NSString* real = (m[@"pid"] ? nameById[m[@"pid"]] : nil) ?: [m[@"pn"] lastPathComponent] ?: m[@"dn"] ?: [file stringByDeletingPathExtension];
-        NSString* name = real;
-        if ([m[@"dn"] length] && [m[@"dn"] caseInsensitiveCompare:real] != NSOrderedSame)
-            name = [NSString stringWithFormat:@"%@  (%@)", real, m[@"dn"]];
+        NSString* name = real;                                   // only the plugin's name; the displayName is shown above the table (and can be searched)
         NSString* vendor = m[@"pid"] ? vendorById[m[@"pid"]] : nil;
         if (!vendor.length && [m[@"coll"] length]) {
             vendor = m[@"coll"];
             if ([vendor hasPrefix:@"SSX_COLLECTION_CONSOLE1_"]) vendor = [vendor substringFromIndex:24];
             vendor = [[vendor stringByReplacingOccurrencesOfString:@"_" withString:@" "] capitalizedString];
         }
-        [res addObject:@{ @"name": name, @"vendor": vendor ?: @"", @"path": path, @"file": file }];
+        [res addObject:@{ @"name": name, @"dn": m[@"dn"] ?: @"", @"vendor": vendor ?: @"", @"path": path, @"file": file }];
     }
     [res sortUsingComparator:^NSComparisonResult(NSDictionary* a, NSDictionary* b) {
         NSComparisonResult r = [a[@"name"] caseInsensitiveCompare:b[@"name"]];
@@ -2520,6 +2518,18 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
         [SC_CARD setFill];
         [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:8 yRadius:8] fill];
     }
+}
+@end
+
+// A text field that tells when it gets the keyboard focus (the displayName field fills in a suggestion).
+@interface SCFocusField : NSTextField
+@property (copy) void (^onFocus)(void);
+@end
+@implementation SCFocusField
+- (BOOL)becomeFirstResponder {
+    const BOOL r = [super becomeFirstResponder];
+    if (r && _onFocus) { void (^b)(void) = _onFocus; dispatch_async(dispatch_get_main_queue(), b); }
+    return r;
 }
 @end
 
@@ -3778,6 +3788,25 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
             df.onDragEnd = ^{ [ws dragEnd]; };
             _selValue = df;
             ctl = df;
+        } else if (i == 1) {
+            SCFocusField* ff = [[SCFocusField alloc] initWithFrame:NSMakeRect(0, 0, 100, 24)];
+            ff.bezeled = YES; ff.bezelStyle = NSTextFieldSquareBezel; ff.drawsBackground = YES; ff.editable = YES; ff.selectable = YES;
+            ff.target = self; ff.action = @selector(selChanged:);
+            __weak SCFocusField* wf = ff;
+            ff.onFocus = ^{                                      // an empty displayName: suggest the first characters of the parameter name
+                AppDelegate* d = ws;
+                SCFocusField* f = wf;
+                if (!d || !f || f.stringValue.length || d->_entries.empty() || d->_table.selectedRow < 0) return;
+                Param* pp = paramAtRow(d->_entries[d->_cur], [d realRow:d->_table.selectedRow]);
+                if (!pp || isFakeRow(d->_entries[d->_cur], [d realRow:d->_table.selectedRow])) return;
+                NSCharacterSet* wsn = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+                NSString* nm = [[NSString stringWithUTF8String:pp->name.c_str()] stringByTrimmingCharactersInSet:wsn];
+                NSString* sug = nm ? [firstChars(nm, kMaxDisplayNameChars) stringByTrimmingCharactersInSet:wsn] : @"";
+                if (!sug.length) return;
+                f.stringValue = sug;
+                [f selectText:nil];
+            };
+            ctl = ff;
         } else {
             NSTextField* tf = [NSTextField textFieldWithString:@""];
             tf.target = self; tf.action = @selector(selChanged:);
@@ -4136,7 +4165,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         NSString* v = pl[@"vendor"] ?: @"";
         if (![vsel isEqualToString:@"All vendors"] && ![v isEqualToString:vsel]) continue;
         if (q.length) {
-            NSString* hay = [[NSString stringWithFormat:@"%@ %@ %@", pl[@"name"] ?: @"", v, pl[@"file"] ?: @""] lowercaseString];
+            NSString* hay = [[NSString stringWithFormat:@"%@ %@ %@ %@", pl[@"name"] ?: @"", v, pl[@"file"] ?: @"", pl[@"dn"] ?: @""] lowercaseString];
             if ([hay rangeOfString:q].location == NSNotFound) continue;
         }
         NSMutableDictionary* row = [pl mutableCopy];
