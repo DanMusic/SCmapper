@@ -2811,6 +2811,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     SCCardView* _selCard;
     SCCardView* _mapCard;
     NSTextField* _selTitle;
+    NSTextField* _renameField;        // a map tab that is being renamed
     NSTextField* _selSub;
     NSTextField* _mapCardTitle;
     NSMutableArray<NSView*>* _selControls;    // the 8 fields of the SELECTED card (same order as kSelIdents)
@@ -2898,7 +2899,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _completeBtn = [NSButton buttonWithTitle:@"Complete from plugin..." target:self action:@selector(completeFromPlugin:)];
     _completeBtn.controlSize = NSControlSizeSmall;
     _completeBtn.font = [NSFont systemFontOfSize:11];
-    _completeBtn.frame = NSMakeRect(W - 586, H - 117, 150, 22);   // align31
+    _completeBtn.frame = NSMakeRect(20 + W - 464 - 70 - 8 - 150, H - 170, 150, 22);   // align31
     _completeBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     _completeBtn.hidden = YES;
     [c addSubview:_completeBtn];
@@ -2940,20 +2941,20 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     }
 
     _vendorLabel = [NSTextField labelWithString:@""];
-    _vendorLabel.frame = NSMakeRect(20, H - 90, W - 360, 18);
+    _vendorLabel.frame = NSMakeRect(20, H - 82, 570, 18);
     _vendorLabel.font = [NSFont systemFontOfSize:13];
     _vendorLabel.textColor = [NSColor secondaryLabelColor];
     _vendorLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _vendorLabel.selectable = YES;
-    _vendorLabel.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+    _vendorLabel.autoresizingMask = NSViewMinYMargin;
     [c addSubview:_vendorLabel];
 
     _nameLabel = [NSTextField labelWithString:@"No plugin or file loaded"];
-    _nameLabel.frame = NSMakeRect(20, H - 118, W - 520, 24);
+    _nameLabel.frame = NSMakeRect(20, H - 60, 570, 24);
     _nameLabel.font = [NSFont boldSystemFontOfSize:17];
     _nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _nameLabel.selectable = YES;
-    _nameLabel.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+    _nameLabel.autoresizingMask = NSViewMinYMargin;
     [c addSubview:_nameLabel];
 
     _idLabel = [NSTextField labelWithString:@""];
@@ -3295,8 +3296,8 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [c addSubview:scroll];
 
     // Tabs (one per map) above the table, with "+" last; Copy/Paste at the right end
-    const CGFloat tabAreaW = W - 464 - 160 - 40;                 // room for the tabs; "+" and the Copy/Paste buttons stay visible
-    _tabScroll = [[SCTabScrollView alloc] initWithFrame:NSMakeRect(20, H - 176, tabAreaW, 28)];
+    const CGFloat tabAreaW = W - 464 - 50;                 // room for the tabs; "+" and the Copy/Paste buttons stay visible
+    _tabScroll = [[SCTabScrollView alloc] initWithFrame:NSMakeRect(20, H - 134, tabAreaW, 28)];
     _tabScroll.hasVerticalScroller = NO;
     _tabScroll.hasHorizontalScroller = YES;
     _tabScroll.autohidesScrollers = YES;
@@ -3312,19 +3313,27 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _plusBtn = [NSButton buttonWithTitle:@"+" target:self action:@selector(addMap:)];
     _plusBtn.bezelStyle = NSBezelStyleRegularSquare;
     _plusBtn.font = [NSFont systemFontOfSize:15];
-    _plusBtn.frame = NSMakeRect(20, H - 175, 34, 26);
+    _plusBtn.frame = NSMakeRect(20, H - 133, 34, 26);
     _plusBtn.hidden = YES;
     _plusBtn.autoresizingMask = NSViewMinYMargin;
     [c addSubview:_plusBtn];
 
     _mapCopyBtn = [NSButton buttonWithTitle:@"Copy map" target:self action:@selector(doCopyMap:)];
-    _mapCopyBtn.frame = NSMakeRect(20 + W - 464 - 155, H - 175, 75, 26);
+    _mapCopyBtn.bezelStyle = NSBezelStyleCircular;
+    if (@available(macOS 11.0, *)) _mapCopyBtn.image = [NSImage imageWithSystemSymbolName:@"doc.on.doc" accessibilityDescription:@"Copy map"];
+    if (_mapCopyBtn.image) _mapCopyBtn.imagePosition = NSImageOnly;
+    _mapCopyBtn.toolTip = @"Copy map";
+    _mapCopyBtn.frame = NSMakeRect(20 + W - 464 - 68, H - 172, 30, 26);
     _mapCopyBtn.enabled = NO;
     _mapCopyBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [c addSubview:_mapCopyBtn];
 
     _mapPasteBtn = [NSButton buttonWithTitle:@"Paste map" target:self action:@selector(doPasteMap:)];
-    _mapPasteBtn.frame = NSMakeRect(20 + W - 464 - 78, H - 175, 78, 26);
+    _mapPasteBtn.bezelStyle = NSBezelStyleCircular;
+    if (@available(macOS 11.0, *)) _mapPasteBtn.image = [NSImage imageWithSystemSymbolName:@"doc.on.clipboard" accessibilityDescription:@"Paste map"];
+    if (_mapPasteBtn.image) _mapPasteBtn.imagePosition = NSImageOnly;
+    _mapPasteBtn.toolTip = @"Paste map";
+    _mapPasteBtn.frame = NSMakeRect(20 + W - 464 - 32, H - 172, 30, 26);
     _mapPasteBtn.enabled = NO;
     _mapPasteBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [c addSubview:_mapPasteBtn];
@@ -3335,7 +3344,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _status.selectable = YES;
     _status.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
 
-    _filterField = [[NSSearchField alloc] initWithFrame:NSMakeRect(320, H - 63, 260, 26)];
+    _filterField = [[NSSearchField alloc] initWithFrame:NSMakeRect(20, H - 172, 260, 26)];
     _filterField.placeholderString = @"Filter table (id, name, mapsTo...)";
     _filterField.sendsSearchStringImmediately = YES;
     _filterField.target = self;
@@ -3484,8 +3493,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _window.backgroundColor = SC_BG;
     {   // a box behind each section: the top bar with the title, the tabs with the table, and the fields on the right
         const CGFloat pX = W - 20 - 400;
-        NSRect fr[3] = { NSMakeRect(12, H - 132, W - 448, 124),         // top bar (the middle only)
-                         NSMakeRect(12, 8, W - 448, H - 148),            // tabs and table
+        NSRect fr[3] = { NSMakeRect(12, H - 90, W - 448, 82),          // top bar (the middle only)
+                         NSMakeRect(12, 8, W - 448, H - 106),           // tabs and table
                          NSMakeRect(pX - 8, 8, 416, H - 16) };          // the right column, full height
         const NSAutoresizingMaskOptions bm[3] = { NSViewWidthSizable | NSViewMinYMargin,
                                                   NSViewWidthSizable | NSViewHeightSizable,
@@ -3863,8 +3872,10 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _mapCard.frame = NSMakeRect(pad, pad, cw, y - pad);
     _mapCardTitle.frame = NSMakeRect(lx, y - 12 - 16, cw - 24, 14);
     CGFloat my = y - 12 - 20;
-    NSArray* rows = @[ @"last id", @"mapName", @"mapType", @"displayName", @"displayNameShort", @"autoMakeup", @"collectionId" ];
-    NSArray<NSView*>* ctrls = @[ _lastIdField, _mapNameField, _mapTypePopup, _displayNameField, _shortNameField, _autoMakeupPopup, _collectionIdField ];
+    _mapNameField.hidden = YES;                                  // a map is renamed on its tab
+    [self rightLabelNamed:@"mapName"].hidden = YES;
+    NSArray* rows = @[ @"last id", @"mapType", @"displayName", @"displayNameShort", @"autoMakeup", @"collectionId" ];
+    NSArray<NSView*>* ctrls = @[ _lastIdField, _mapTypePopup, _displayNameField, _shortNameField, _autoMakeupPopup, _collectionIdField ];
     for (NSUInteger i = 0; i < rows.count; ++i) {
         const CGFloat top = my - (CGFloat)i * rowH;
         NSTextField* lb = (i == 0) ? _lastIdLabel : [self rightLabelNamed:rows[i]];
@@ -3878,7 +3889,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         c.frame = NSMakeRect(cx, top - rowH + (popup ? 2 : 3), w, popup ? 26 : 24);
     }
     _lastIdStepper.frame = NSMakeRect(cx + ccw - 19, my - rowH + 2, 19, 27);
-    CGFloat cy = my - 7 * rowH - 2;
+    CGFloat cy = my - 6 * rowH - 2;
     NSArray<NSView*>* checks = @[ _estimateCurvesCheck, _estimateGrCheck, _fakeThresholdCheck ];
     for (NSView* ck in checks) { ck.frame = NSMakeRect(lx, cy - 22, cw - 24, 20); cy -= 24; }
     cy -= 6;
@@ -5661,6 +5672,7 @@ static NSWindow* sAboutWindow = nil;
                 NSFontAttributeName: b.font, NSForegroundColorAttributeName: [NSColor whiteColor], NSParagraphStyleAttributeName: tps }];
         }
         b.tag = (NSInteger)i;
+        if ((NSInteger)i == _cur) b.toolTip = @"Click again to rename this map";
         b.target = self;
         b.action = @selector(tabSelected:);
         [_tabStrip addSubview:b];
@@ -5692,9 +5704,47 @@ static NSWindow* sAboutWindow = nil;
     _plusBtn.frame = NSMakeRect(_tabScroll.frame.origin.x + MIN(tabsW, avail) + gap, _tabScroll.frame.origin.y, 34, 26);
 }
 
+// Click on the shown tab: the name can be typed over. Return or a click elsewhere keeps it, an empty or used name is refused.
+- (void)beginRenameTab:(NSButton*)b {
+    if (_entries.empty()) return;
+    NSTextField* f = [[NSTextField alloc] initWithFrame:NSInsetRect(b.frame, 2, 1)];
+    f.stringValue = [NSString stringWithUTF8String:_entries[_cur].mapName.c_str()] ?: @"";
+    f.alignment = NSTextAlignmentCenter;
+    f.font = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+    f.bezeled = YES; f.bezelStyle = NSTextFieldSquareBezel; f.drawsBackground = YES; f.editable = YES;
+    f.target = self; f.action = @selector(renameTabDone:);
+    [_tabStrip addSubview:f];
+    _renameField = f;
+    [_window makeFirstResponder:f];
+    [f selectText:nil];
+}
+
+- (void)renameTabDone:(NSTextField*)f {
+    if (f != _renameField || _entries.empty()) return;
+    _renameField = nil;
+    std::string want = toStd([f.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]);
+    const std::string old = _entries[_cur].mapName;
+    if (!want.empty() && want != old) {
+        if (mapNameUsed(_entries, want, _cur)) {
+            NSAlert* a = [NSAlert new];
+            a.alertStyle = NSAlertStyleWarning;
+            a.messageText = @"mapName already used";
+            a.informativeText = [NSString stringWithFormat:@"\"%s\" is used by another map. Every map needs its own mapName.\n\nThe previous name \"%s\" has been kept.", want.c_str(), old.c_str()];
+            [a addButtonWithTitle:@"OK"];
+            [a runModal];
+        } else {
+            _entries[_cur].mapName = want;
+            _mapNameField.stringValue = [NSString stringWithUTF8String:want.c_str()] ?: @"";
+            [self noteChange];
+        }
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{ [self rebuildTabs]; });
+}
+
 - (void)tabSelected:(NSButton*)sender {
     NSInteger i = sender.tag;
-    if (i < 0 || i >= (NSInteger)_entries.size() || i == _cur) { [self rebuildTabs]; return; }
+    if (i == _cur && i >= 0 && i < (NSInteger)_entries.size()) { [self beginRenameTab:sender]; return; }     // a second click: rename
+    if (i < 0 || i >= (NSInteger)_entries.size()) { [self rebuildTabs]; return; }
     [_window makeFirstResponder:nil];          // commit what is being typed in the map that is left
     _cur = i;
     [self refreshView];
