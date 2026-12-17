@@ -2830,7 +2830,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
-    const CGFloat W = 1380, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
+    const CGFloat W = 1420, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                           styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                      NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
@@ -2855,7 +2855,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _window.contentView = dropView;
     NSView* c = _window.contentView;
 
-    _rightHost = [[SCLayoutView alloc] initWithFrame:NSMakeRect(W - 20 - 360 - 8, 8, 376, H - 16)];
+    _rightHost = [[SCLayoutView alloc] initWithFrame:NSMakeRect(W - 20 - 400 - 8, 8, 416, H - 16)];
     _rightHost.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
     __weak AppDelegate* weakHost = self;
     _rightHost.onLayout = ^{ [weakHost layoutRightHost]; };
@@ -2888,7 +2888,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _completeBtn = [NSButton buttonWithTitle:@"Complete from plugin..." target:self action:@selector(completeFromPlugin:)];
     _completeBtn.controlSize = NSControlSizeSmall;
     _completeBtn.font = [NSFont systemFontOfSize:11];
-    _completeBtn.frame = NSMakeRect(W - 546, H - 117, 150, 22);   // align31
+    _completeBtn.frame = NSMakeRect(W - 586, H - 117, 150, 22);   // align31
     _completeBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     _completeBtn.hidden = YES;
     [c addSubview:_completeBtn];
@@ -2956,7 +2956,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [c addSubview:_idLabel];
 
     // Right-hand panel (not part of the table)
-    const CGFloat panelW = 360, panelX = W - 20 - panelW;
+    const CGFloat panelW = 400, panelX = W - 20 - panelW;
     const CGFloat panelDy = 85;      // the whole right-hand panel starts at the height of the table
     _lastIdLabel = [NSTextField labelWithString:@"last id"];
     _lastIdLabel.frame = NSMakeRect(panelX, H - 80 - panelDy, panelW, 17);
@@ -3143,7 +3143,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _meterDelBtn.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
     [_rightHost addSubview:_meterDelBtn];
 
-    NSScrollView* scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 20, W - 424, H - 200)];
+    NSScrollView* scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 20, W - 464, H - 200)];
     scroll.hasVerticalScroller = YES;
     scroll.hasHorizontalScroller = YES;                          // a narrow window: the columns scroll sideways
     scroll.autohidesScrollers = YES;
@@ -3285,7 +3285,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [c addSubview:scroll];
 
     // Tabs (one per map) above the table, with "+" last; Copy/Paste at the right end
-    const CGFloat tabAreaW = W - 424 - 160 - 40;                 // room for the tabs; "+" and the Copy/Paste buttons stay visible
+    const CGFloat tabAreaW = W - 464 - 160 - 40;                 // room for the tabs; "+" and the Copy/Paste buttons stay visible
     _tabScroll = [[SCTabScrollView alloc] initWithFrame:NSMakeRect(20, H - 176, tabAreaW, 28)];
     _tabScroll.hasVerticalScroller = NO;
     _tabScroll.hasHorizontalScroller = YES;
@@ -3308,13 +3308,13 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [c addSubview:_plusBtn];
 
     _mapCopyBtn = [NSButton buttonWithTitle:@"Copy map" target:self action:@selector(doCopyMap:)];
-    _mapCopyBtn.frame = NSMakeRect(20 + W - 424 - 155, H - 175, 75, 26);
+    _mapCopyBtn.frame = NSMakeRect(20 + W - 464 - 155, H - 175, 75, 26);
     _mapCopyBtn.enabled = NO;
     _mapCopyBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [c addSubview:_mapCopyBtn];
 
     _mapPasteBtn = [NSButton buttonWithTitle:@"Paste map" target:self action:@selector(doPasteMap:)];
-    _mapPasteBtn.frame = NSMakeRect(20 + W - 424 - 78, H - 175, 78, 26);
+    _mapPasteBtn.frame = NSMakeRect(20 + W - 464 - 78, H - 175, 78, 26);
     _mapPasteBtn.enabled = NO;
     _mapPasteBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [c addSubview:_mapPasteBtn];
@@ -3473,10 +3473,10 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     scApplyAppearance();                                         // Automatic / Dark / Light (View > Appearance)
     _window.backgroundColor = SC_BG;
     {   // a box behind each section: the top bar with the title, the tabs with the table, and the fields on the right
-        const CGFloat pX = W - 20 - 360;
-        NSRect fr[3] = { NSMakeRect(12, H - 132, W - 408, 124),         // top bar (the middle only)
-                         NSMakeRect(12, 8, W - 408, H - 148),            // tabs and table
-                         NSMakeRect(pX - 8, 8, 376, H - 16) };          // the right column, full height
+        const CGFloat pX = W - 20 - 400;
+        NSRect fr[3] = { NSMakeRect(12, H - 132, W - 448, 124),         // top bar (the middle only)
+                         NSMakeRect(12, 8, W - 448, H - 148),            // tabs and table
+                         NSMakeRect(pX - 8, 8, 416, H - 16) };          // the right column, full height
         const NSAutoresizingMaskOptions bm[3] = { NSViewWidthSizable | NSViewMinYMargin,
                                                   NSViewWidthSizable | NSViewHeightSizable,
                                                   NSViewMinXMargin | NSViewHeightSizable };
@@ -3787,7 +3787,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         [_rightHost addSubview:ctl];
         [_selControls addObject:ctl];
         NSTextField* lb = [NSTextField labelWithString:kSelIdents[i]];
-        lb.font = [NSFont systemFontOfSize:11];
+        lb.font = [NSFont systemFontOfSize:12];
         lb.textColor = SC_SECOND;
         [_rightHost addSubview:lb];
         [_selLabels addObject:lb];
@@ -3808,7 +3808,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
 - (void)layoutRightHost {
     if (!_selCard || !_mapCard || !_meterDelBtn || !_collectionIdField || !_restoreBtn || !_resetBtn) return;     // not everything is built yet
     const NSRect b = _rightHost.bounds;
-    const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 114, cx = pad + 126, ccw = cw - 126 - 12;
+    const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 128, cx = pad + 142, ccw = cw - 142 - 12;
     CGFloat y = b.size.height - pad;
     const CGFloat bw = floor((cw - 8) / 2);
     _restoreBtn.frame = NSMakeRect(pad, y - 22, bw, 22);
@@ -3839,7 +3839,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     for (NSUInteger i = 0; i < rows.count; ++i) {
         const CGFloat top = my - (CGFloat)i * rowH;
         NSTextField* lb = (i == 0) ? _lastIdLabel : [self rightLabelNamed:rows[i]];
-        lb.font = [NSFont systemFontOfSize:11];
+        lb.font = [NSFont systemFontOfSize:12];
         lb.textColor = SC_SECOND;
         lb.frame = NSMakeRect(lx, top - rowH + 6, lw, 17);
         NSView* c = ctrls[i];
@@ -5157,7 +5157,7 @@ static NSWindow* sAboutWindow = nil;
         (void)disc;                                              // the "not affiliated" line is in About and the guide
     }
 
-    const CGFloat boxX = 600, boxW = (W - 408 - 12) - boxX;
+    const CGFloat boxX = 600, boxW = (W - 448 - 12) - boxX;
     NSBox* box = [[NSBox alloc] initWithFrame:NSMakeRect(boxX, H - 76, boxW, 52)];
     box.boxType = NSBoxCustom;
     box.borderType = NSLineBorder;
