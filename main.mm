@@ -2800,7 +2800,6 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSPopUpButton* _setAppearancePopup;
     NSSwitch* _setHelpSwitch;
     NSButton* _plJsonBtn;             // Open JSON... (the maps list only)
-    NSButton* _plFolderBtn;           // Show maps folder (the maps list only; the plugin list has Scan for plugins in the same place)
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
@@ -3464,7 +3463,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _plTitle.autoresizingMask = NSViewMinYMargin;
     [panel addSubview:_plTitle];
 
-    _plSearch = [[NSSearchField alloc] initWithFrame:NSMakeRect(16, PH - 62, LEFT - 32, 24)];
+    _plSearch = [[NSSearchField alloc] initWithFrame:NSMakeRect(16, PH - 62, LEFT - 32 - 36, 24)];     // narrower in the maps list: Open JSON sits beside it
     _plSearch.target = self; _plSearch.action = @selector(pluginSearchChanged:);
     _plSearch.sendsSearchStringImmediately = YES;
     _plSearch.autoresizingMask = NSViewMinYMargin;
@@ -3476,7 +3475,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _plVendor.autoresizingMask = NSViewMinYMargin;
     [panel addSubview:_plVendor];
 
-    NSScrollView* sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(16, 86, LEFT - 32, PH - 86 - 106)];
+    NSScrollView* sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(16, 16, LEFT - 32, PH - 16 - 106)];     // the maps list reaches the bottom; the plugin list leaves room for Scan for plugins
     sv.hasVerticalScroller = YES;
     sv.borderType = NSNoBorder;
     sv.drawsBackground = NO;
@@ -3509,19 +3508,20 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _plScroll = sv;
     [panel addSubview:sv];
 
-    _plJsonBtn = [NSButton buttonWithTitle:@"Open JSON..." target:self action:@selector(plJsonClicked:)];
-    _plJsonBtn.frame = NSMakeRect(16, 10, LEFT - 32, 32);
-    _plJsonBtn.autoresizingMask = NSViewMaxYMargin;
+    _plJsonBtn = [NSButton buttonWithTitle:@"" target:self action:@selector(plJsonClicked:)];      // round icon button beside the search field
+    _plJsonBtn.bezelStyle = NSBezelStyleCircular;
+    if (@available(macOS 11.0, *)) _plJsonBtn.image = [NSImage imageWithSystemSymbolName:@"doc.badge.plus" accessibilityDescription:@"Open JSON"];
+    if (!_plJsonBtn.image) _plJsonBtn.title = @"{ }";
+    _plJsonBtn.imagePosition = NSImageOnly;
+    _plJsonBtn.toolTip = @"Open JSON...";
+    _plJsonBtn.frame = NSMakeRect(LEFT - 16 - 28, PH - 64, 28, 28);
+    _plJsonBtn.autoresizingMask = NSViewMinYMargin;
     [panel addSubview:_plJsonBtn];
     _plScanBtn = [NSButton buttonWithTitle:@"Scan for plugins" target:self action:@selector(scanInstalled:)];
     _plScanBtn.frame = NSMakeRect(16, 44, LEFT - 32, 32);
     _plScanBtn.autoresizingMask = NSViewMaxYMargin;
     _plScanBtn.hidden = YES;                                    // only in the plugin list
     [panel addSubview:_plScanBtn];
-    _plFolderBtn = [NSButton buttonWithTitle:@"Show maps folder" target:self action:@selector(showMapsFolder:)];
-    _plFolderBtn.frame = NSMakeRect(16, 44, LEFT - 32, 32);
-    _plFolderBtn.autoresizingMask = NSViewMaxYMargin;
-    [panel addSubview:_plFolderBtn];
 
     SCBoxView* lbox = [[SCBoxView alloc] initWithFrame:NSMakeRect(8, 8, LEFT - 16, PH - 16)];     // the box behind the left column
     lbox.autoresizingMask = NSViewHeightSizable;
@@ -3860,8 +3860,12 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_plTable tableColumnWithIdentifier:@"c"].hidden = !on;
     _plJsonBtn.hidden = on;                                      // Open JSON... is for the maps list only
     _plScanBtn.hidden = !on;
-    _plFolderBtn.hidden = on;
-    CGFloat ph = _plScroll.superview.bounds.size.height, y0 = 86;
+    {
+        NSRect sf = _plSearch.frame;
+        sf.size.width = on ? 400 - 32 : 400 - 32 - 36;
+        _plSearch.frame = sf;
+    }
+    CGFloat ph = _plScroll.superview.bounds.size.height, y0 = on ? 86 : 16;
     _plScroll.frame = NSMakeRect(16, y0, _plScroll.frame.size.width, ph - y0 - 106);
     [self updatePluginHelp];
     [self reloadPluginList];
@@ -3888,7 +3892,6 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
                                   : @"Your maps (the .json files in the Softube SCMaps folder). Click one to open it. The map that is open is highlighted." forKey:_plTable];
     [_helpTexts setObject:@"Open JSON: choose a .json map file yourself, for example one outside the SCMaps folder." forKey:_plJsonBtn];
     [_helpTexts setObject:@"Find the installed VST3 plugins again. Only new or updated plugins are read, so it is quick." forKey:_plScanBtn];
-    [_helpTexts setObject:@"Open the SCMaps folder in Finder. There you can copy the maps for your own backup, or delete one. Console 1 reads every .json file in that folder, so do not put other files there." forKey:_plFolderBtn];
 }
 
 // About window: our own small window (the standard panel is too small for the licence and trademark notes)
