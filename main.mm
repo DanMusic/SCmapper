@@ -2554,6 +2554,9 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
 @property (assign) BOOL square;
 @property (assign) BOOL small;
 @property (assign) BOOL picked;           // the control that is chosen (its parameter is in the SELECTED card)
+@property (assign) BOOL bare;             // no name line under it (the legend)
+@property (assign) BOOL shiftDot;         // small orange dot: this place also has a Shift function
+@property (assign) BOOL shiftMode;        // Shift is on: the controls show the shift functions
 @property (copy) void (^onClick)(BOOL option);
 @end
 @implementation SCKnobView
@@ -2564,55 +2567,67 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
 - (void)mouseDown:(NSEvent*)e { if (self.onClick) self.onClick((e.modifierFlags & NSEventModifierFlagOption) != 0); }
 - (void)drawRect:(NSRect)dirty {
     const NSRect b = self.bounds;
-    const CGFloat labelH = self.title.length ? 14 : 0;
-    const CGFloat d = MIN(b.size.width - 14, b.size.height - labelH - 8);
+    const CGFloat labelH = self.bare ? 0 : 14;
+    CGFloat full = self.bare ? MIN(b.size.width, b.size.height) - 6 : MIN(b.size.width - 14, b.size.height - labelH - 8);
+    const CGFloat d = self.small ? MIN(full, 36) : full;
+    const BOOL used = self.idText.length > 0;
+    const BOOL armed = (self.state == 2);
     NSColor *fill, *cap, *line, *ink, *labelColor;
     CGFloat lw;
-    if (self.state == 2)      { fill = scHex(0x0A84FF); cap = scHex(0x0668D0); line = scHex(0xFFFFFF); ink = scHex(0xFFFFFF); labelColor = SC_ACCENT; lw = 3.5; }
-    else if (self.state == 1) { fill = scHex(0x1D5FAE); cap = scHex(0x16487F); line = scHex(0x5AA9FF); ink = scHex(0xFFFFFF); labelColor = SC_TEXT; lw = 3; }
-    else if (self.state == 3) { fill = scDyn(0x25272D, 0xEAEAEE); cap = fill; line = scDyn(0x33363D, 0xD6D6DB); ink = line; labelColor = line; lw = 1.5; }
-    else                      { fill = scDyn(0x30323A, 0xE6E6EB); cap = scDyn(0x25272D, 0xD6D6DB); line = scDyn(0x6A6E79, 0xA8A8B0); ink = scDyn(0x8A8D96, 0x6E6E73); labelColor = [NSColor secondaryLabelColor]; lw = 2; }
-    if (self.yellow) {
-        if (self.state == 2) { fill = scHex(0xF2A65A); cap = scHex(0xE08A2E); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); labelColor = scHex(0xF2A65A); lw = 3.5; }
-        else { fill = scHex(0x8A5A22); cap = scHex(0x6A4318); line = scHex(0xF2A65A); ink = scHex(0xFFE0BE); labelColor = scHex(0xF2A65A); lw = 2.5; }
+    if (self.state == 3) { fill = scDyn(0x25272D, 0xEAEAEE); cap = fill; line = scDyn(0x33363D, 0xD6D6DB); ink = line; labelColor = line; lw = 1.5; }
+    else if (self.yellow) {                                          // the Shift key
+        fill = scHex(0x8A5A22); cap = scHex(0x6A4318); line = scHex(0xF2A65A); ink = scHex(0xFFE0BE); labelColor = scHex(0xF2A65A); lw = 2.5;
+        if (armed) { fill = scHex(0xF2A65A); cap = scHex(0xE08A2E); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); lw = 3.5; }
     }
-    NSRect kr = NSMakeRect(NSMidX(b) - d / 2, labelH + 3, d, d);
+    else if (self.picked) {                                          // the chosen control is lit
+        fill = scDyn(0xF4F4F7, 0x1F2024); cap = scDyn(0xD9DBE2, 0x3A3C44); line = scDyn(0xFFFFFF, 0x1F2024); ink = scDyn(0x1C1D21, 0xFFFFFF); labelColor = SC_TEXT; lw = 3;
+    }
+    else if (used) {                                                 // has a parameter: calm grey with the id
+        fill = scDyn(0x4A4D58, 0xC9CBD3); cap = scDyn(0x3A3C45, 0xB4B7C0); line = scDyn(0x8E92A0, 0x8A8E9A); ink = scDyn(0xFFFFFF, 0x1C1D21); labelColor = SC_TEXT; lw = 2.5;
+    }
+    else { fill = scDyn(0x30323A, 0xE6E6EB); cap = scDyn(0x25272D, 0xD6D6DB); line = scDyn(0x6A6E79, 0xA8A8B0); ink = scDyn(0x8A8D96, 0x6E6E73); labelColor = [NSColor secondaryLabelColor]; lw = 2; }
+    if (self.shiftMode && !self.yellow && self.state != 3) line = scHex(0xF2A65A);
+    if (self.bare) lw = MIN(lw, 2);
+    NSRect kr = NSMakeRect(NSMidX(b) - d / 2, labelH + 3 + (full - d) / 2, d, d);
     if (self.square) {
         const CGFloat kw = MIN(b.size.width - 14, d * 1.5), kh = d * 0.62;
         kr = NSMakeRect(NSMidX(b) - kw / 2, labelH + 3 + (d - kh) / 2, kw, kh);
     }
-    if (self.state == 2) {                                           // a glow around the control that waits
-        NSBezierPath* glow = self.square ? [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(kr, -4, -4) xRadius:10 yRadius:10]
-                                         : [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -4, -4)];
+    if (armed && !self.yellow) {                                     // waiting for Learn: a blue ring round the control
+        NSBezierPath* glow = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -7, -7)];
         glow.lineWidth = 3;
-        [[SC_ACCENT colorWithAlphaComponent:0.45] setStroke];
+        [[SC_ACCENT colorWithAlphaComponent:0.35] setStroke];
         [glow stroke];
-    }
-    if (self.picked) {                                               // a ring round the chosen control
-        NSBezierPath* ring = self.square ? [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(kr, -6, -6) xRadius:12 yRadius:12]
-                                         : [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -6, -6)];
-        ring.lineWidth = 2.5;
+        NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -4, -4)];
+        ring.lineWidth = self.bare ? 2 : 3.5;
         [SC_ACCENT setStroke];
         [ring stroke];
     }
     NSBezierPath* path = self.square ? [NSBezierPath bezierPathWithRoundedRect:kr xRadius:7 yRadius:7] : [NSBezierPath bezierPathWithOvalInRect:kr];
     [fill setFill]; [path fill];
     path.lineWidth = lw; [line setStroke]; [path stroke];
-    if (!self.square && self.state != 3) {                           // the cap of the knob
+    if (!self.square && !self.small && self.state != 3) {            // the cap of the knob
         NSBezierPath* c = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, d * 0.2, d * 0.2)];
         [cap setFill]; [c fill];
     }
-    NSString* inside = self.state == 1 ? (self.idText ?: @"") : (self.state == 2 ? @"..." : @"");
+    NSString* inside = used ? self.idText : (armed ? @"\u2026" : @"");
     if (inside.length) {
-        NSDictionary* at = @{ NSFontAttributeName: [NSFont boldSystemFontOfSize:self.small ? 10 : 13], NSForegroundColorAttributeName: ink };
+        NSDictionary* at = @{ NSFontAttributeName: [NSFont boldSystemFontOfSize:(self.small || self.bare) ? 10 : 13], NSForegroundColorAttributeName: ink };
         const NSSize sz = [inside sizeWithAttributes:at];
         [inside drawAtPoint:NSMakePoint(NSMidX(kr) - sz.width / 2, NSMidY(kr) - sz.height / 2) withAttributes:at];
     }
-    if (labelH > 0) {
+    if (self.shiftDot && self.state != 3) {                          // this place also has a Shift function
+        const CGFloat r = self.bare ? 3.5 : 5;
+        const NSRect dr = NSMakeRect(NSMaxX(kr) - r * 1.6, NSMaxY(kr) - r * 1.6, r * 2, r * 2);
+        NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:dr];
+        [scHex(0xF2A65A) setFill]; [dot fill];
+        dot.lineWidth = 1.5; [SC_PANEL setStroke]; [dot stroke];
+    }
+    if (labelH > 0 && self.title.length) {
         NSMutableParagraphStyle* ps = [NSMutableParagraphStyle new];
         ps.alignment = NSTextAlignmentCenter;
         ps.lineBreakMode = NSLineBreakByTruncatingTail;
-        NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:11 weight:self.state == 2 ? NSFontWeightSemibold : NSFontWeightRegular],
+        NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:11 weight:armed ? NSFontWeightSemibold : NSFontWeightRegular],
                               NSForegroundColorAttributeName: labelColor, NSParagraphStyleAttributeName: ps };
         [self.title drawInRect:NSMakeRect(0, 0, b.size.width, labelH) withAttributes:la];
     }
@@ -2747,6 +2762,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSButton* _resetBtn;           // "Reset values to defaults..." under the Complete button
     NSButton* _learnBtn;           // (not shown any more: LEARN is the Learn pill in the SELECTED card)
     SCLayoutView* _ctlPage;        // the Controls page in the middle
+    NSView* _ctlLegend;            // the colour legend under the controls
     NSView* _ctlGrid;              // the Console 1 controls, laid out in _ctlLW x _ctlLH and drawn scaled
     CGFloat _ctlLW, _ctlLH;
     NSTextField* _ctlMsg;          // shown instead of the controls when there are none
@@ -2912,7 +2928,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _completeBtn = [NSButton buttonWithTitle:@"Complete from plugin..." target:self action:@selector(completeFromPlugin:)];
     _completeBtn.controlSize = NSControlSizeSmall;
     _completeBtn.font = [NSFont systemFontOfSize:11];
-    _completeBtn.frame = NSMakeRect(20 + W - 464 - 70 - 8 - 150, H - 170, 150, 22);   // align31
+    _completeBtn.frame = NSMakeRect(20 + W - 464 - 68 - 14 - 190 - 10 - 150, H - 170, 150, 22);   // left of the view switch
     _completeBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     _completeBtn.hidden = YES;
     [c addSubview:_completeBtn];
@@ -3366,11 +3382,11 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _viewSwitch = [NSSegmentedControl segmentedControlWithLabels:@[@"Controls", @"Parameters"] trackingMode:NSSegmentSwitchTrackingSelectOne
                                                           target:self action:@selector(viewModeChanged:)];
     _viewSwitch.selectedSegment = 1;
-    _viewSwitch.frame = NSMakeRect(20, H - 172, 190, 26);
-    _viewSwitch.autoresizingMask = NSViewMinYMargin;
+    _viewSwitch.frame = NSMakeRect(20 + W - 464 - 68 - 14 - 190, H - 172, 190, 26);
+    _viewSwitch.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [c addSubview:_viewSwitch];
 
-    _filterField = [[NSSearchField alloc] initWithFrame:NSMakeRect(224, H - 172, 260, 26)];
+    _filterField = [[NSSearchField alloc] initWithFrame:NSMakeRect(20, H - 172, 260, 26)];
     _filterField.placeholderString = @"Filter table (id, name, mapsTo...)";
     _filterField.sendsSearchStringImmediately = YES;
     _filterField.target = self;
@@ -4078,6 +4094,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     [self setValueImpl:obj forColumn:col row:vr];
     [self guiSyncValues];
     [self noteChange];
+    if (_viewMode == 1) [self updateLearnButtons];
     dispatch_async(dispatch_get_main_queue(), ^{ [self refreshSelCard]; });
 }
 
@@ -6814,7 +6831,7 @@ static NSWindow* sAboutWindow = nil;
 - (void)buildControlsPage {
     if (!_ctlPage) return;
     for (NSView* v in [_ctlPage.subviews copy]) [v removeFromSuperview];
-    _ctlGrid = nil; _ctlMsg = nil; _learnButtons = nil; _learnShiftBtn = nil;
+    _ctlGrid = nil; _ctlLegend = nil; _ctlMsg = nil; _learnButtons = nil; _learnShiftBtn = nil;
     const NSInteger type = [self currentMapTypeIndex];
     if (_entries.empty() || type < 0 || mapsToItems(type).empty()) {
         _ctlMsg = [NSTextField labelWithString:_entries.empty() ? @"No map open." : @"This mapType has no Console 1 controls to show."];
@@ -6872,12 +6889,12 @@ static NSWindow* sAboutWindow = nil;
             g.state = 3;
             [v addSubview:g];
         }
-    auto addKnob = [&](const std::string& nm, const std::string& shiftNm, NSString* ttl, BOOL square, CGFloat x, CGFloat y) {
+    auto addKnob = [&](const std::string& nm, const std::string& shiftNm, NSString* ttl, BOOL small, CGFloat x, CGFloat y) {
         SCKnobView* k = [[SCKnobView alloc] initWithFrame:NSMakeRect(x, y, cellW, mainH)];
         k.name = [NSString stringWithUTF8String:nm.c_str()];
         k.shiftName = shiftNm.empty() ? nil : [NSString stringWithUTF8String:shiftNm.c_str()];
         k.title = ttl;
-        k.square = square;
+        k.small = small;
         __weak SCKnobView* wk = k;
         __weak AppDelegate* wd = ws;
         k.onClick = ^(BOOL option) { SCKnobView* kk = wk; AppDelegate* dd = wd; if (kk && dd) [dd learnPickKnob:kk option:option]; };
@@ -6887,26 +6904,47 @@ static NSWindow* sAboutWindow = nil;
     for (const Placed& pl : placed) {
         const CGFloat x = padX + (CGFloat)pl.col * cellW;
         const CGFloat yTop = ph - headH - (CGFloat)levelOf(pl.col, pl.level, pl.button) * pitch;
-        addKnob(pl.name, pl.shift, [NSString stringWithUTF8String:pl.label.c_str()], pl.button, x, yTop - mainH);
-        if (type == 3 && !pl.button && pl.level == 0) {       // EQ: the band names above the columns
-            std::string band;
-            scLearnLabel(pl.name, band);
-            NSTextField* bl = [NSTextField labelWithString:[NSString stringWithUTF8String:band.c_str()]];
-            bl.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-            bl.textColor = SC_SECOND;
-            bl.alignment = NSTextAlignmentCenter;
-            bl.frame = NSMakeRect(x, yTop + 2, cellW, 16);
-            [v addSubview:bl];
-        }
+        addKnob(pl.name, pl.shift, @"", pl.button, x, yTop - mainH);
     }
     {   // the Shift button of the hardware: press it first, then the controls are the shift functions
         SCKnobView* sb = [[SCKnobView alloc] initWithFrame:NSMakeRect(padX + 1.5 * cellW, ph - headH - 3.5 * pitch - mainH, cellW, mainH)];
         sb.name = @"__shift";
         sb.title = @"shift";
         sb.yellow = YES;
+        sb.small = YES;
+        sb.toolTip = @"Shift: the controls then show their Shift functions";
         sb.onClick = ^(BOOL option) { [ws learnShiftToggled:nil]; };
         [v addSubview:sb];
         _learnShiftBtn = sb;
+    }
+    {   // the legend: what the looks of a control mean
+        struct LegItem { int kind; NSString* text; };
+        const LegItem items[] = { {0, @"No parameter"}, {1, @"Has a parameter (its id)"}, {2, @"Chosen"}, {3, @"Learn is waiting"},
+                                  {4, @"Has a Shift function"}, {5, @"Shift key"} };
+        NSView* lg = [[NSView alloc] initWithFrame:NSZeroRect];
+        CGFloat x = 0;
+        NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:11], NSForegroundColorAttributeName: SC_SECOND };
+        for (const LegItem& it : items) {
+            SCKnobView* sw = [[SCKnobView alloc] initWithFrame:NSMakeRect(x, 0, 26, 26)];
+            sw.bare = YES;
+            sw.small = (it.kind == 5);
+            if (it.kind == 5) sw.yellow = YES;
+            if (it.kind >= 1 && it.kind <= 4) sw.idText = @"7";
+            if (it.kind == 2 || it.kind == 3) sw.picked = YES;
+            if (it.kind == 3) sw.state = 2;
+            if (it.kind == 4) sw.shiftDot = YES;
+            [lg addSubview:sw];
+            NSTextField* t = [NSTextField labelWithString:it.text];
+            t.font = [NSFont systemFontOfSize:11];
+            t.textColor = SC_SECOND;
+            const CGFloat tw = ceil([it.text sizeWithAttributes:la].width) + 4;
+            t.frame = NSMakeRect(x + 28, 5, tw, 16);
+            [lg addSubview:t];
+            x += 28 + tw + 18;
+        }
+        lg.frame = NSMakeRect(0, 0, x - 18, 26);
+        [_ctlPage addSubview:lg];
+        _ctlLegend = lg;
     }
     BOOL stillThere = NO;                                         // the chosen control must exist in this mapType
     for (SCKnobView* k in _learnButtons) if ([k.name isEqualToString:_ctlSel] || [k.shiftName isEqualToString:_ctlSel]) stillThere = YES;
@@ -6920,12 +6958,14 @@ static NSWindow* sAboutWindow = nil;
     if (!_ctlPage) return;
     const NSRect b = _ctlPage.bounds;
     if (_ctlGrid && _ctlLW > 0 && _ctlLH > 0) {
-        const CGFloat k = MAX(0.3, MIN(1.6, MIN((b.size.width - 40) / _ctlLW, (b.size.height - 40) / _ctlLH)));
+        const CGFloat legH = _ctlLegend ? 40 : 0;
+        const CGFloat k = MAX(0.3, MIN(1.6, MIN((b.size.width - 40) / _ctlLW, (b.size.height - 40 - legH) / _ctlLH)));
         const NSSize sz = NSMakeSize(floor(_ctlLW * k), floor(_ctlLH * k));
-        _ctlGrid.frame = NSMakeRect(floor((b.size.width - sz.width) / 2), floor((b.size.height - sz.height) / 2), sz.width, sz.height);
+        _ctlGrid.frame = NSMakeRect(floor((b.size.width - sz.width) / 2), legH + floor((b.size.height - legH - sz.height) / 2), sz.width, sz.height);
         [_ctlGrid setBoundsSize:NSMakeSize(_ctlLW, _ctlLH)];
         _ctlGrid.needsDisplay = YES;
     }
+    if (_ctlLegend) _ctlLegend.frame = NSMakeRect(MAX(0, floor((b.size.width - _ctlLegend.frame.size.width) / 2)), 10, _ctlLegend.frame.size.width, 26);
     if (_ctlMsg) {
         [_ctlMsg sizeToFit];
         _ctlMsg.frame = NSMakeRect(floor((b.size.width - _ctlMsg.frame.size.width) / 2), floor(b.size.height / 2), _ctlMsg.frame.size.width, _ctlMsg.frame.size.height);
@@ -6944,19 +6984,28 @@ static NSWindow* sAboutWindow = nil;
     if (!_ctlGrid || _entries.empty()) return;
     for (SCKnobView* k in _learnButtons) {
         NSString* act = _learnShift ? k.shiftName : k.name;               // with Shift on, the same place is the shift function
-        if (!act.length) { k.idText = @""; k.state = 3; k.picked = NO; continue; }   // nothing on this place in shift mode
+        k.shiftMode = _learnShift;
+        k.shiftDot = (!_learnShift && k.shiftName.length > 0);
+        if (!act.length) { k.idText = @""; k.title = @""; k.toolTip = nil; k.state = 3; k.picked = NO; continue; }   // nothing on this place in shift mode
         const std::string nm = toStd(act);
         long long usedId = -1;
         bool used = false;
+        NSString* shown = @"";
         for (const Param* q : allParams(_entries[_cur])) {
             if (q->mapsTo != nm) continue;
             used = true;
-            usedId = (q == &_entries[_cur].fake) ? fakeThresholdId(_entries[_cur]) : q->id;
+            const bool isFake = (q == &_entries[_cur].fake);
+            usedId = isFake ? fakeThresholdId(_entries[_cur]) : q->id;
+            const std::string& shownStd = q->displayName.empty() ? (isFake ? std::string("FakeThreshold") : q->name) : q->displayName;
+            shown = [NSString stringWithUTF8String:shownStd.c_str()] ?: @"";
             break;
         }
         k.idText = used ? [NSString stringWithFormat:@"%lld", usedId] : @"";
+        k.title = used ? shown : @"";                                    // the name only when the control has a parameter
+        k.toolTip = act;
         k.state = (_learnArmed && [_learnArmed isEqualToString:act]) ? 2 : (used ? 1 : 0);
         k.picked = [act isEqualToString:_ctlSel];
+        [k setNeedsDisplay:YES];
     }
     _learnShiftBtn.state = _learnShift ? 2 : 0;
 }
