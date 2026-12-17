@@ -523,8 +523,6 @@ static NSString* desktopPath() {
 
 // VST3SCMap_<pluginName>_Alt.json
 // The folder for "Save to SCMaps folder" (made if it does not exist). nil = it could not be made.
-static CGFloat sEditorLW = 0, sEditorH = 0;      // size of the editor in its own units (set when the window is built)
-
 static NSString* scMapsFolder() {
     NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Softube/SCMaps"];
     NSError* err = nil;
@@ -2796,7 +2794,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     SCCardView* _statusBox;           // the rounded box in the toolbar that holds the status line
     NSTextField* _pageTitle;
     NSView* _body;                    // the area right of the sidebar
-    NSView* _rootScaled;              // the editor (laid out in its own units and drawn scaled inside _body)
+    NSView* _rootScaled;              // the editor (Maps / Plugins pages)
     NSView* _settingsPage;
     SCSideItem* _sbMaps;
     SCSideItem* _sbPlugins;
@@ -2812,7 +2810,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
-    const CGFloat W = 1690, H = 900;
+    const CGFloat W = 1320, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                           styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                      NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
@@ -3074,13 +3072,13 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _meterLabel = [NSTextField labelWithString:@"meters"];
     _meterLabel.frame = NSMakeRect(panelX, 206, panelW, 17);
     _meterLabel.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
-    _meterLabel.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
+    _meterLabel.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;                 // the meters stay at the bottom
     [c addSubview:_meterLabel];
 
     NSScrollView* mScroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(panelX, 86, panelW, 116)];
     mScroll.hasVerticalScroller = YES;
     mScroll.borderType = NSBezelBorder;
-    mScroll.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
+    mScroll.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
     _meterTable = [[NSTableView alloc] initWithFrame:mScroll.bounds];
     _meterTable.rowHeight = 20;
     _meterTable.allowsMultipleSelection = NO;
@@ -3111,15 +3109,17 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     _meterAddBtn = [NSButton buttonWithTitle:@"Add meter" target:self action:@selector(addMeter:)];
     _meterAddBtn.frame = NSMakeRect(panelX, 54, 100, 26);
-    _meterAddBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
+    _meterAddBtn.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
     [c addSubview:_meterAddBtn];
     _meterDelBtn = [NSButton buttonWithTitle:@"Delete meter" target:self action:@selector(deleteMeter:)];
     _meterDelBtn.frame = NSMakeRect(panelX + 108, 54, 110, 26);
-    _meterDelBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
+    _meterDelBtn.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
     [c addSubview:_meterDelBtn];
 
     NSScrollView* scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 52, W - 364, H - 232)];
     scroll.hasVerticalScroller = YES;
+    scroll.hasHorizontalScroller = YES;                          // a narrow window: the columns scroll sideways
+    scroll.autohidesScrollers = YES;
     scroll.borderType = NSBezelBorder;
     scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 
@@ -3268,7 +3268,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _tabScroll.verticalScrollElasticity = NSScrollElasticityNone;
     _tabScroll.drawsBackground = NO;
     _tabScroll.borderType = NSNoBorder;
-    _tabScroll.autoresizingMask = NSViewMinYMargin;
+    _tabScroll.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
     _tabStrip = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, tabAreaW, 28)];
     _tabScroll.documentView = _tabStrip;
     [c addSubview:_tabScroll];
@@ -3284,13 +3284,13 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _mapCopyBtn = [NSButton buttonWithTitle:@"Copy map" target:self action:@selector(doCopyMap:)];
     _mapCopyBtn.frame = NSMakeRect(20 + W - 364 - 155, H - 175, 75, 26);
     _mapCopyBtn.enabled = NO;
-    _mapCopyBtn.autoresizingMask = NSViewMinYMargin;
+    _mapCopyBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [c addSubview:_mapCopyBtn];
 
     _mapPasteBtn = [NSButton buttonWithTitle:@"Paste map" target:self action:@selector(doPasteMap:)];
     _mapPasteBtn.frame = NSMakeRect(20 + W - 364 - 78, H - 175, 78, 26);
     _mapPasteBtn.enabled = NO;
-    _mapPasteBtn.autoresizingMask = NSViewMinYMargin;
+    _mapPasteBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [c addSubview:_mapPasteBtn];
 
     _status = [NSTextField labelWithString:@"Load a plugin or open a .json file."];
@@ -3443,7 +3443,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 }
 
 - (void)addPluginPanel:(NSView*)c W:(CGFloat)W H:(CGFloat)H {
-    const CGFloat LEFT = 400;                                    // width of the left panel
+    const CGFloat LEFT = 300;                                    // width of the left panel
     scApplyAppearance();                                         // Automatic / Dark / Light (View > Appearance)
     _window.backgroundColor = SC_BG;
     {   // a box behind each section: the top bar with the title, the tabs with the table, and the fields on the right
@@ -3451,8 +3451,12 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         NSRect fr[3] = { NSMakeRect(12, H - 132, W - 24, 124),          // top bar
                          NSMakeRect(12, 44, W - 348, H - 184),           // tabs and table
                          NSMakeRect(pX - 8, 44, 316, H - 184) };        // fields on the right
+        const NSAutoresizingMaskOptions bm[3] = { NSViewWidthSizable | NSViewMinYMargin,
+                                                  NSViewWidthSizable | NSViewHeightSizable,
+                                                  NSViewMinXMargin | NSViewHeightSizable };
         for (int i = 0; i < 3; i++) {
             SCBoxView* b = [[SCBoxView alloc] initWithFrame:fr[i]];
+            b.autoresizingMask = bm[i];
             [c addSubview:b positioned:NSWindowBelow relativeTo:nil];
         }
     }
@@ -3541,29 +3545,30 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [self scaleLayoutW:W + LEFT - 16 H:H in:c];
 }
 
-// The editor is laid out in LW x H units and drawn scaled (uniformly, centred) inside the area right of the sidebar.
+// The editor keeps its natural size (LW x H) and follows the window through the autoresizing masks of its views.
 // The toolbar and the sidebar have a fixed size and are laid out for real.
 - (void)scaleLayoutW:(CGFloat)LW H:(CGFloat)H in:(NSView*)c {
     const CGFloat SB = 196, TB = 52;                                      // sidebar width, toolbar height
-    sEditorLW = LW; sEditorH = H;
     NSView* root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, LW, H)];
-    root.autoresizesSubviews = NO;
+    root.autoresizesSubviews = YES;
+    root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     NSArray<NSView*>* subs = [c.subviews copy];
     for (NSView* v in subs) { [v removeFromSuperview]; [root addSubview:v]; }
     _rootScaled = root;
 
     NSRect vis = [NSScreen mainScreen].visibleFrame;                       // a small screen: start smaller
-    const CGFloat sc = MIN(1.0, MIN((vis.size.width - SB) / LW, (vis.size.height - 40 - TB) / H));
-    [_window setContentSize:NSMakeSize(SB + LW * sc, TB + H * sc)];
+    [_window setContentSize:NSMakeSize(MIN(SB + LW, vis.size.width), MIN(TB + H, vis.size.height - 30))];
     c.autoresizesSubviews = YES;
     const NSRect cb = c.bounds;
 
     _body = [[NSView alloc] initWithFrame:NSMakeRect(SB, 0, cb.size.width - SB, cb.size.height - TB)];
     _body.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-    _body.autoresizesSubviews = NO;
+    _body.autoresizesSubviews = YES;
     [c addSubview:_body];
+    root.frame = _body.bounds;                                            // a smaller window than the natural size: the masks squeeze the views
     [_body addSubview:root];
     [self buildSettingsPage];
+    _settingsPage.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 
     // ---- toolbar
     _toolbar = [[SCFillView alloc] initWithFrame:NSMakeRect(0, cb.size.height - TB, cb.size.width, TB)];
@@ -3627,17 +3632,10 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_helpTexts setObject:@"Open the guide in your browser. Shortcut: Cmd+?" forKey:_sbGuide];
     [self updateSidebarCounts];
 
-    _window.contentMinSize = NSMakeSize(SB + LW * 0.5, TB + H * 0.5);
+    _window.contentMinSize = NSMakeSize(SB + LW - 260, TB + H - 40);
     void (^fit)(void) = ^{
         AppDelegate* d = ws;
         if (!d) return;
-        const NSRect bb = d->_body.bounds;
-        const CGFloat s = MIN(bb.size.width / LW, bb.size.height / H);
-        const NSSize sz = NSMakeSize(floor(LW * s), floor(H * s));
-        d->_rootScaled.frame = NSMakeRect(floor((bb.size.width - sz.width) / 2), floor((bb.size.height - sz.height) / 2), sz.width, sz.height);
-        [d->_rootScaled setBoundsSize:NSMakeSize(LW, H)];
-        d->_rootScaled.needsDisplay = YES;
-        d->_settingsPage.frame = bb;
         [d layoutToolbar];
     };
     [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidResizeNotification object:_window queue:nil
@@ -3944,7 +3942,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _plJsonBtn.hidden = on;                                      // Open JSON... is for the maps list only
     {
         NSRect sf = _plSearch.frame;
-        sf.size.width = on ? 400 - 32 : 400 - 32 - 36;
+        sf.size.width = on ? 300 - 32 : 300 - 32 - 36;
         _plSearch.frame = sf;
     }
     CGFloat ph = _plScroll.superview.bounds.size.height, y0 = 16;
@@ -5007,16 +5005,6 @@ static NSWindow* sAboutWindow = nil;
 }
 
 // The close button of the main window: ask first, so "Cancel" keeps the window (and the app) as it was
-// While the window is dragged larger or smaller it keeps the proportions of the editor (the sidebar and toolbar have a fixed size).
-- (NSSize)windowWillResize:(NSWindow*)sender toSize:(NSSize)frameSize {
-    if (sEditorLW <= 0 || sEditorH <= 0 || (sender.styleMask & NSWindowStyleMaskFullScreen)) return frameSize;
-    const CGFloat SB = 196, TB = 52;
-    const NSSize c = [sender contentRectForFrameRect:NSMakeRect(0, 0, frameSize.width, frameSize.height)].size;
-    const CGFloat k = MIN((c.width - SB) / sEditorLW, (c.height - TB) / sEditorH);
-    if (k <= 0) return frameSize;
-    return [sender frameRectForContentRect:NSMakeRect(0, 0, SB + sEditorLW * k, TB + sEditorH * k)].size;
-}
-
 - (BOOL)windowShouldClose:(NSWindow*)sender {
     if (sender != _window) return YES;
     if (![self confirmQuitWithUnsaved]) return NO;
