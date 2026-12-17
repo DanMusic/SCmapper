@@ -2529,7 +2529,6 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 @interface AppDelegate : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSWindowDelegate, NSSearchFieldDelegate, SCParamTableDragTarget>
 @property (strong) NSWindow* window;
 @property (strong) NSTextField* status;
-@property (strong) NSButton* openPluginBtn;
 @property (strong) NSButton* openJsonBtn;
 @property (strong) NSButton* saveBtn;
 @property (strong) NSTextField* vendorLabel;
@@ -2640,7 +2639,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     BOOL _plMode;                     // NO = list of maps, YES = list of installed plugins (Load plugin...)
     NSScrollView* _plScroll;
     NSButton* _plLoadBtn;             // Load plugin... / Cancel
-    NSButton* _plJsonBtn;             // Open JSON... / Find in Finder...
+    NSButton* _plJsonBtn;             // Open JSON... (the maps list only)
     NSButton* _plFolderBtn;           // Show maps folder (the maps list only; the plugin list has Scan for plugins in the same place)
 }
 
@@ -2666,11 +2665,6 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     };
     _window.contentView = dropView;
     NSView* c = _window.contentView;
-
-    _openPluginBtn = [NSButton buttonWithTitle:@"Open plugin..." target:self action:@selector(openPlugin:)];
-    _openPluginBtn.frame = NSMakeRect(20, H - 66, 140, 32);   // align30
-    _openPluginBtn.autoresizingMask = NSViewMinYMargin;
-    [c addSubview:_openPluginBtn];
 
     _openJsonBtn = [NSButton buttonWithTitle:@"Open JSON..." target:self action:@selector(openJson:)];
     _openJsonBtn.frame = NSMakeRect(170, H - 66, 140, 32);
@@ -3128,7 +3122,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _mapPasteBtn.autoresizingMask = NSViewMinYMargin;
     [c addSubview:_mapPasteBtn];
 
-    _status = [NSTextField labelWithString:@"Open a VST3 plugin or a .json file."];
+    _status = [NSTextField labelWithString:@"Load a plugin or open a .json file."];
     _status.lineBreakMode = NSLineBreakByTruncatingTail;
     _status.frame = NSMakeRect(20, 17, W - 40, 18);
     _status.selectable = YES;
@@ -3180,7 +3174,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
             body = @"A folder cannot be opened. Drop one .json file at a time.\n\nTo test all the files in a folder, use File > Check Folder of .json Files.";
         } else if ([urls[0].pathExtension caseInsensitiveCompare:@"json"] != NSOrderedSame) {
             title = @"Only .json files";
-            body = [NSString stringWithFormat:@"\"%@\" is not a .json file.\n\nOnly .json files can be opened this way. A plugin is opened with the Open plugin button.", urls[0].lastPathComponent];
+            body = [NSString stringWithFormat:@"\"%@\" is not a .json file.\n\nOnly .json files can be opened this way. A plugin is chosen from the list with Load plugin.", urls[0].lastPathComponent];
         }
     }
     if (title) {
@@ -3382,7 +3376,6 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         dispatch_async(dispatch_get_main_queue(), ^{ [self scanInstalled:nil]; });
     _status.textColor = scHex(0xF2A65A);                        // the status line is orange, so it is noticed
     _idLabel.hidden = YES;                                      // the pluginId is only needed in the file
-    _openPluginBtn.hidden = YES;                                // plugins are opened from the list (Load plugin...)
     [self scaleLayoutW:W + LEFT - 16 H:H in:c];
 }
 
@@ -3487,7 +3480,13 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     }
     [_plTable tableColumnWithIdentifier:@"c"].hidden = !on;
     _plLoadBtn.title = on ? @"Cancel" : @"Load plugin...";
-    _plJsonBtn.title = on ? @"Find in Finder..." : @"Open JSON...";
+    _plJsonBtn.hidden = on;                                      // Open JSON... is for the maps list only
+    {
+        const CGFloat full = _plScroll.frame.size.width, half = (full - 8) / 2;
+        NSRect lf = _plLoadBtn.frame;
+        lf.size.width = on ? full : half;
+        _plLoadBtn.frame = lf;
+    }
     _plScanBtn.hidden = !on;
     _plFolderBtn.hidden = on;
     CGFloat ph = _plScroll.superview.bounds.size.height, y0 = 86;
@@ -3501,10 +3500,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 }
 - (void)loadPluginToggled:(id)sender { [self setPluginMode:!_plMode]; _plList.ignoreBefore = [NSProcessInfo processInfo].systemUptime; }
 - (void)plJsonClicked:(id)sender {
-    if (!_plMode) { [self openJson:nil]; [self reloadPluginList]; return; }
-    NSString* before = _pluginPath ?: @"";
-    [self openPlugin:nil];
-    if (_pluginPath && ![_pluginPath isEqualToString:before]) [self setPluginMode:NO];       // a plugin was opened: back to the maps
+    [self openJson:nil];
+    [self reloadPluginList];
 }
 - (void)pickListRow:(NSDictionary*)row {
     if (_plMode) [self pickInstalledPlugin:row];
@@ -3519,8 +3516,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
                                   : @"Your maps (the .json files in the Softube SCMaps folder). Click one to open it. The map that is open is highlighted." forKey:_plTable];
     [_helpTexts setObject:_plMode ? @"Cancel: go back to the list of your maps."
                                   : @"Load plugin: choose a plugin from the list of installed plugins and make a map for it." forKey:_plLoadBtn];
-    [_helpTexts setObject:_plMode ? @"Find in Finder: choose a .vst3 file yourself - for a plugin outside the standard VST3 folders."
-                                  : @"Open JSON: choose a .json map file yourself, for example one outside the SCMaps folder." forKey:_plJsonBtn];
+    [_helpTexts setObject:@"Open JSON: choose a .json map file yourself, for example one outside the SCMaps folder." forKey:_plJsonBtn];
     [_helpTexts setObject:@"Find the installed VST3 plugins again. Only new or updated plugins are read, so it is quick." forKey:_plScanBtn];
     [_helpTexts setObject:@"Open the SCMaps folder in Finder. There you can copy the maps for your own backup, or delete one. Console 1 reads every .json file in that folder, so do not put other files there." forKey:_plFolderBtn];
 }
@@ -4476,7 +4472,6 @@ static NSWindow* sAboutWindow = nil;
     [self setHelpText:_helpOn ? kHelpDefault : @""];
 
     void (^reg)(id, NSString*) = ^(id v, NSString* t) { if (v) [self->_helpTexts setObject:t forKey:v]; };
-    reg(_openPluginBtn, @"Open a VST3 plugin (.vst3) and read its parameters. You then edit them here and save a .json file. Shortcut: Cmd+O.");
     reg(_openJsonBtn, @"Open an existing .json mapping file to edit it. Nothing in the file changes until you save. Shortcut: Shift+Cmd+O.");
     reg(_filterField, @"Show only the table rows that match the text (id, name, displayName, mapsTo). Cmd+F jumps here, Esc clears it.");
     reg(_learnBtn, @"LEARN: opens a panel with the Console 1 controls of this map's mapType. Click a control, then move the matching control in the plugin window: the parameter you moved gets that mapsTo. The values in the table are not changed while LEARN is open, and the plugin's controls go back to them when LEARN is closed. Option-click a control to clear it. Needs the plugin GUI, which is opened for you.");
@@ -4565,7 +4560,6 @@ static NSWindow* sAboutWindow = nil;
 - (void)setStatusText:(NSString*)s { _status.stringValue = s; _status.toolTip = s; [_status display]; }
 
 - (void)setButtonsEnabled:(BOOL)on {
-    _openPluginBtn.enabled = on;
     _openJsonBtn.enabled = on;
     _saveBtn.enabled = on && [self hasUnsavedChanges];
 }
@@ -4759,7 +4753,7 @@ static NSWindow* sAboutWindow = nil;
 
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
     SEL a = item.action;
-    if (a == @selector(openPlugin:) || a == @selector(openJson:)) return _openPluginBtn.enabled;
+    if (a == @selector(openJson:)) return _openJsonBtn.enabled;
     if (a == @selector(save:)) return _saveBtn.enabled;
     if (a == @selector(saveAs:)) return !_entries.empty();
     if (a == @selector(restoreBackup:)) return _filePath != nil;
@@ -7075,15 +7069,6 @@ static NSWindow* sAboutWindow = nil;
     return [a runModal] == NSAlertSecondButtonReturn;
 }
 
-- (void)openPlugin:(id)sender {
-    [self setButtonsEnabled:NO];
-    [self setStatusText:@"Opening file chooser..."];
-    NSString* path = [self chooseFileWithPrompt:@"Choose a VST3 plugin"
-                                       location:@"/Library/Audio/Plug-Ins/VST3"
-                                      extension:@"vst3"];
-    [self openPluginAtPath:path className:nil];
-}
-
 // Opens the plugin in the file at path (nil = nothing). className picks one plugin when the file holds several.
 - (void)openPluginAtPath:(NSString*)path className:(NSString*)cn {
     [self setButtonsEnabled:NO];
@@ -7557,8 +7542,6 @@ int main(int argc, const char* argv[]) {
         NSMenuItem* fileItem = [NSMenuItem new];
         [bar addItem:fileItem];
         NSMenu* file = [[NSMenu alloc] initWithTitle:@"File"];
-        NSMenuItem* miOpenPlugin = [file addItemWithTitle:@"Open Plugin\u2026" action:@selector(openPlugin:) keyEquivalent:@"o"];
-        miOpenPlugin.target = d;
         NSMenuItem* miOpenJson = [file addItemWithTitle:@"Open JSON\u2026" action:@selector(openJson:) keyEquivalent:@"O"];   // Shift+Cmd+O
         miOpenJson.target = d;
         NSMenuItem* miScan = [file addItemWithTitle:@"Scan Installed Plugins..." action:@selector(scanInstalled:) keyEquivalent:@""];
