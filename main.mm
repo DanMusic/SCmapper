@@ -2553,9 +2553,11 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
 @property (assign) int state;
 @property (assign) BOOL square;
 @property (assign) BOOL small;
+@property (assign) BOOL picked;           // the control that is chosen (its parameter is in the SELECTED card)
 @property (copy) void (^onClick)(BOOL option);
 @end
 @implementation SCKnobView
+- (void)setPicked:(BOOL)v { if (_picked != v) { _picked = v; [self setNeedsDisplay:YES]; } }
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { return YES; }
 - (void)setState:(int)st { _state = st; [self setNeedsDisplay:YES]; }
 - (void)setIdText:(NSString*)t { _idText = [t copy]; [self setNeedsDisplay:YES]; }
@@ -2566,13 +2568,13 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
     const CGFloat d = MIN(b.size.width - 14, b.size.height - labelH - 8);
     NSColor *fill, *cap, *line, *ink, *labelColor;
     CGFloat lw;
-    if (self.state == 2)      { fill = scHex(0xF2A65A); cap = scHex(0xE08A2E); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); labelColor = scHex(0xF2A65A); lw = 3.5; }
-    else if (self.state == 1) { fill = scHex(0x1E6B58); cap = scHex(0x15493D); line = scHex(0x4FD1B5); ink = scHex(0xE9FFF9); labelColor = scHex(0xD8DAE0); lw = 3; }
+    if (self.state == 2)      { fill = scHex(0x0A84FF); cap = scHex(0x0668D0); line = scHex(0xFFFFFF); ink = scHex(0xFFFFFF); labelColor = SC_ACCENT; lw = 3.5; }
+    else if (self.state == 1) { fill = scHex(0x1D5FAE); cap = scHex(0x16487F); line = scHex(0x5AA9FF); ink = scHex(0xFFFFFF); labelColor = SC_TEXT; lw = 3; }
     else if (self.state == 3) { fill = scDyn(0x25272D, 0xEAEAEE); cap = fill; line = scDyn(0x33363D, 0xD6D6DB); ink = line; labelColor = line; lw = 1.5; }
     else                      { fill = scDyn(0x30323A, 0xE6E6EB); cap = scDyn(0x25272D, 0xD6D6DB); line = scDyn(0x6A6E79, 0xA8A8B0); ink = scDyn(0x8A8D96, 0x6E6E73); labelColor = [NSColor secondaryLabelColor]; lw = 2; }
     if (self.yellow) {
-        if (self.state == 2) { fill = scHex(0xFFD84A); cap = scHex(0xE9BE2B); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); labelColor = scHex(0xFFD84A); lw = 3.5; }
-        else { fill = scHex(0x8C7625); cap = scHex(0x6E5C1B); line = scHex(0xC9AB3B); ink = scHex(0xFFE9A0); labelColor = scHex(0xC9AB3B); lw = 2.5; }
+        if (self.state == 2) { fill = scHex(0xF2A65A); cap = scHex(0xE08A2E); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); labelColor = scHex(0xF2A65A); lw = 3.5; }
+        else { fill = scHex(0x8A5A22); cap = scHex(0x6A4318); line = scHex(0xF2A65A); ink = scHex(0xFFE0BE); labelColor = scHex(0xF2A65A); lw = 2.5; }
     }
     NSRect kr = NSMakeRect(NSMidX(b) - d / 2, labelH + 3, d, d);
     if (self.square) {
@@ -2583,8 +2585,15 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
         NSBezierPath* glow = self.square ? [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(kr, -4, -4) xRadius:10 yRadius:10]
                                          : [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -4, -4)];
         glow.lineWidth = 3;
-        [[scHex(0xF2A65A) colorWithAlphaComponent:0.45] setStroke];
+        [[SC_ACCENT colorWithAlphaComponent:0.45] setStroke];
         [glow stroke];
+    }
+    if (self.picked) {                                               // a ring round the chosen control
+        NSBezierPath* ring = self.square ? [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(kr, -6, -6) xRadius:12 yRadius:12]
+                                         : [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -6, -6)];
+        ring.lineWidth = 2.5;
+        [SC_ACCENT setStroke];
+        [ring stroke];
     }
     NSBezierPath* path = self.square ? [NSBezierPath bezierPathWithRoundedRect:kr xRadius:7 yRadius:7] : [NSBezierPath bezierPathWithOvalInRect:kr];
     [fill setFill]; [path fill];
@@ -2736,21 +2745,24 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     BOOL _hasSnapshot;             // NO = a plugin has been opened but never saved
     NSInteger _cur;                // index of the map (tab) that is shown
     NSButton* _resetBtn;           // "Reset values to defaults..." under the Complete button
-    NSButton* _learnBtn;           // "LEARN": opens a panel with the Console 1 controls of the mapType
+    NSButton* _learnBtn;           // (not shown any more: LEARN is the Learn pill in the SELECTED card)
+    SCLayoutView* _ctlPage;        // the Controls page in the middle
+    NSView* _ctlGrid;              // the Console 1 controls, laid out in _ctlLW x _ctlLH and drawn scaled
+    CGFloat _ctlLW, _ctlLH;
+    NSTextField* _ctlMsg;          // shown instead of the controls when there are none
+    NSString* _ctlSel;             // the mapsTo name of the chosen control
+    NSInteger _viewMode;           // 0 = Parameters, 1 = Controls
+    BOOL _learnOn;                 // LEARN is on: a control that is moved in the plugin window gets the chosen mapsTo
+    NSSegmentedControl* _viewSwitch;
+    NSButton* _learnPill;
+    NSString* _selMenuKey;         // what the first field of the SELECTED card currently lists
     NSString* _vendorMaps;         // the vendor chosen in the maps list (kept while the app runs)
     NSString* _vendorPlugs;        // the vendor chosen in the installed-plugins list
-    NSPanel* _learnPanel;
-    NSMutableArray* _learnButtons;      // the SCKnobView controls of the panel
-    id _learnObserver;                  // keeps the panel at the app's right edge when the window is resized
-    NSTextField* _learnBanner;          // tells what the panel waits for
-    BOOL _learnShift;                   // Shift is on in the panel: the controls are the _Shift ones (same places on the hardware)
-    CGFloat _learnScale;                // the size the user gave the panel (1 = the layout size), kept while the app runs
-    CGFloat _learnLogicalW;
-    SCKnobView* _learnShiftBtn;         // the yellow Shift button of the panel
+    NSMutableArray* _learnButtons;      // the SCKnobView controls of the page
+    BOOL _learnShift;                   // Shift is on: the controls are the _Shift ones (same places on the hardware)
+    SCKnobView* _learnShiftBtn;         // the Shift button of the page
     NSTimeInterval _learnArmedAt;       // when a control was picked (a plugin's own parameter chatter right after that is ignored)
     NSString* _learnArmed;         // the mapsTo choice that waits for a control to be moved in the plugin window
-    BOOL _learnHasPos;             // keep the panel where the user put it when it is rebuilt
-    NSPoint _learnTopLeft;
     NSButton* _completeBtn;        // "Complete from plugin..." next to Save; only visible while parameters are incomplete
     NSArray<NSURL*>* _pendingOpenURLs;   // files the Finder / Dock asked for before the window existed
     NSString* _dropPrevStatus;           // the status text from before a file was dragged over the window
@@ -2888,6 +2900,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _learnBtn.frame = NSMakeRect(180, H - 66, 110, 32);
     _learnBtn.autoresizingMask = NSViewMinYMargin;
     _learnBtn.enabled = NO;
+    _learnBtn.hidden = YES;
     [c addSubview:_learnBtn];
 
     _saveBtn = [NSButton buttonWithTitle:@"Save..." target:self action:@selector(save:)];
@@ -3295,6 +3308,12 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     scroll.documentView = _table;
     [c addSubview:scroll];
 
+    _ctlPage = [[SCLayoutView alloc] initWithFrame:NSMakeRect(20, 20, W - 464, H - 200)];      // the Console 1 controls (instead of the table)
+    _ctlPage.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    _ctlPage.hidden = YES;
+    _ctlPage.onLayout = ^{ [weakHost layoutControlsPage]; };
+    [c addSubview:_ctlPage];
+
     // Tabs (one per map) above the table, with "+" last; Copy/Paste at the right end
     const CGFloat tabAreaW = W - 464 - 50;                 // room for the tabs; "+" and the Copy/Paste buttons stay visible
     _tabScroll = [[SCTabScrollView alloc] initWithFrame:NSMakeRect(20, H - 134, tabAreaW, 28)];
@@ -3344,7 +3363,14 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _status.selectable = YES;
     _status.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
 
-    _filterField = [[NSSearchField alloc] initWithFrame:NSMakeRect(20, H - 172, 260, 26)];
+    _viewSwitch = [NSSegmentedControl segmentedControlWithLabels:@[@"Controls", @"Parameters"] trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                          target:self action:@selector(viewModeChanged:)];
+    _viewSwitch.selectedSegment = 1;
+    _viewSwitch.frame = NSMakeRect(20, H - 172, 190, 26);
+    _viewSwitch.autoresizingMask = NSViewMinYMargin;
+    [c addSubview:_viewSwitch];
+
+    _filterField = [[NSSearchField alloc] initWithFrame:NSMakeRect(224, H - 172, 260, 26)];
     _filterField.placeholderString = @"Filter table (id, name, mapsTo...)";
     _filterField.sendsSearchStringImmediately = YES;
     _filterField.target = self;
@@ -3635,7 +3661,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _status.font = [NSFont systemFontOfSize:12];
     _status.autoresizingMask = NSViewNotSizable;
     [_statusBox addSubview:_status];
-    for (NSView* v in @[_guiBtn, _learnBtn, _undoBtn, _redoBtn, _saveBtn]) {          // the buttons that belong to the whole file
+    for (NSView* v in @[_guiBtn, _undoBtn, _redoBtn, _saveBtn]) {          // the buttons that belong to the whole file
         [v removeFromSuperview];
         v.autoresizingMask = NSViewNotSizable;
         [_toolbar addSubview:v];
@@ -3696,8 +3722,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     if (!_toolbar) return;
     const NSRect b = _toolbar.bounds;
     CGFloat x = b.size.width - 14;
-    NSArray<NSView*>* vs = @[_saveBtn, _redoBtn, _undoBtn, _learnBtn, _guiBtn];
-    const CGFloat ws[] = { 100, 36, 36, 90, 150 }, gaps[] = { 12, 4, 14, 8, 18 };
+    NSArray<NSView*>* vs = @[_saveBtn, _redoBtn, _undoBtn, _guiBtn];
+    const CGFloat ws[] = { 100, 36, 36, 150 }, gaps[] = { 12, 4, 14, 18 };
     for (NSUInteger i = 0; i < vs.count; ++i) {
         x -= ws[i];
         vs[i].frame = NSMakeRect(x, floor((b.size.height - 32) / 2), ws[i], 32);
@@ -3762,6 +3788,12 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _selSub.font = [NSFont systemFontOfSize:11];
     _selSub.textColor = SC_SECOND;
     [_rightHost addSubview:_selSub];
+    _learnPill = [NSButton buttonWithTitle:@"Learn" target:self action:@selector(learnPillClicked:)];
+    [_learnPill setButtonType:NSButtonTypePushOnPushOff];
+    _learnPill.bezelStyle = NSBezelStyleRounded;
+    _learnPill.controlSize = NSControlSizeSmall;
+    _learnPill.hidden = YES;
+    [_rightHost addSubview:_learnPill];
     _mapCardTitle = [NSTextField labelWithString:@"MAP"];
     _mapCardTitle.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
     _mapCardTitle.textColor = SC_SECOND;
@@ -3786,7 +3818,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
             df.bezeled = YES; df.bezelStyle = NSTextFieldSquareBezel; df.drawsBackground = YES;
             df.editable = YES; df.selectable = YES;
             df.target = self; df.action = @selector(selChanged:);
-            df.onDragBegin = ^{ AppDelegate* d = ws; if (d) [d dragBeginRow:d->_table.selectedRow]; };
+            df.onDragBegin = ^{ AppDelegate* d = ws; if (d) [d dragBeginRow:[d selViewRow]]; };
             df.onDragStep = ^(NSInteger steps) {
                 AppDelegate* d = ws;
                 if (!d) return;
@@ -3856,7 +3888,8 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     // ---- SELECTED card
     const CGFloat selH = 12 + 20 + 16 + 10 + 8 * rowH + 6;
     _selCard.frame = NSMakeRect(pad, y - selH, cw, selH);
-    _selTitle.frame = NSMakeRect(lx, y - 12 - 20, cw - 24, 20);
+    _selTitle.frame = NSMakeRect(lx, y - 12 - 20, cw - 24 - 72, 20);
+    _learnPill.frame = NSMakeRect(pad + cw - 12 - 64, y - 12 - 22, 64, 22);
     _selSub.frame = NSMakeRect(lx, y - 12 - 20 - 16, cw - 24, 14);
     CGFloat ry = y - 12 - 20 - 16 - 10;
     for (NSInteger i = 0; i < 8; ++i) {
@@ -3902,61 +3935,103 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _meterDelBtn.frame = NSMakeRect(lx + 108, btnY, 110, 26);
 }
 
-// The SELECTED card shows the parameter that is chosen in the table.
+// The SELECTED card: in the Parameters view the row that is chosen in the table; in the Controls view the chosen Console 1 control
+// and the parameter that has its mapsTo (its first field then chooses that parameter).
 - (void)refreshSelCard {
     if (!_selCard) return;
-    const NSInteger vr = _table.selectedRow;
+    const BOOL ctl = (_viewMode == 1);
     Param* p = nullptr;
     NSInteger rr = -1;
-    if (!_entries.empty() && vr >= 0) { rr = [self realRow:vr]; p = paramAtRow(_entries[_cur], rr); }
+    if (!_entries.empty()) {
+        if (ctl) { rr = [self ctlParamIndex]; if (rr >= 0) p = paramAtRow(_entries[_cur], rr); }
+        else { const NSInteger vr = _table.selectedRow; if (vr >= 0) { rr = [self realRow:vr]; p = paramAtRow(_entries[_cur], rr); } }
+    }
     const BOOL has = (p != nullptr);
     const BOOL fake = has && isFakeRow(_entries[_cur], rr);
+    const BOOL ctlChosen = ctl && !_entries.empty() && _ctlSel.length;
+    _learnPill.hidden = !ctl;
+    _learnPill.enabled = ctl && !_entries.empty();
+    _learnPill.state = _learnOn ? NSControlStateValueOn : NSControlStateValueOff;
+    _learnPill.bezelColor = _learnOn ? SC_ACCENT : nil;
+    ((NSTextField*)_selLabels[0]).stringValue = ctl ? @"Parameter" : @"mapsTo";
     for (NSInteger i = 0; i < 8; ++i) {
         NSControl* c = (NSControl*)_selControls[(NSUInteger)i];
         const BOOL fakeOk = (i == 0 || i == 2 || i == 3 || i == 7);              // FakeThreshold: only mapsTo, min, max and value
-        c.enabled = has && (!fake || fakeOk);
+        c.enabled = (i == 0 && ctl) ? ctlChosen : (has && (!fake || fakeOk));
     }
-    if (!has) {
+    // ---- title and the line under it
+    if (ctl) {
+        _selTitle.stringValue = ctlChosen ? _ctlSel : (_entries.empty() ? @"No map open" : @"Nothing selected");
+        if (!ctlChosen) _selSub.stringValue = _entries.empty() ? @"Open a map or choose a plugin." : @"Click a Console 1 control.";
+        else if (!has) _selSub.stringValue = @"Not used. Choose a parameter, or press Learn.";
+        else _selSub.stringValue = [NSString stringWithFormat:@"id %lld \u00B7 %@", fake ? fakeThresholdId(_entries[_cur]) : p->id,
+                                    fake ? @"FakeThreshold" : ([NSString stringWithUTF8String:p->name.c_str()] ?: @"")];
+    } else if (!has) {
         _selTitle.stringValue = _entries.empty() ? @"No map open" : @"Nothing selected";
         _selSub.stringValue = _entries.empty() ? @"Open a map or choose a plugin." : @"Click a row in the table.";
-        for (NSView* v in _selControls) {
+    } else {
+        NSString* nm = [NSString stringWithUTF8String:p->name.c_str()] ?: @"";
+        _selTitle.stringValue = fake ? @"FakeThreshold" : (nm.length ? nm : @"(no name)");
+        auto it = gParamType.find(p->paramId);
+        NSString* pt = (fake || it == gParamType.end()) ? nil : [NSString stringWithUTF8String:it->second.c_str()];
+        _selSub.stringValue = [NSString stringWithFormat:@"id %lld%@", fake ? fakeThresholdId(_entries[_cur]) : p->id, pt.length ? [@" \u00B7 " stringByAppendingString:pt] : @""];
+    }
+    // ---- first field
+    if (ctl) {
+        NSString* key = @"";
+        if (!_entries.empty()) {
+            const Entry& e = _entries[_cur];
+            key = [NSString stringWithFormat:@"P|%ld|%lu|%d|%lld", (long)_cur, (unsigned long)visibleParamCount(e), e.fakeThreshold ? 1 : 0, e.params.empty() ? 0LL : e.params.back().id];
+        }
+        if (![key isEqualToString:_selMenuKey]) {                                  // the parameters of the map: "id  name"
+            _selMenuKey = key;
+            [_selMapsTo.menu removeAllItems];
+            [_selMapsTo.menu addItemWithTitle:@"" action:nil keyEquivalent:@""];
+            if (!_entries.empty()) {
+                const Entry& e = _entries[_cur];
+                const size_t vis = visibleParamCount(e);
+                for (size_t i = 0; i < vis; ++i)
+                    [_selMapsTo.menu addItemWithTitle:[NSString stringWithFormat:@"%lld  %s", e.params[i].id, e.params[i].name.c_str()] action:nil keyEquivalent:@""];
+                if (e.fakeThreshold) [_selMapsTo.menu addItemWithTitle:@"FakeThreshold" action:nil keyEquivalent:@""];
+            }
+        }
+        [_selMapsTo selectItemAtIndex:(rr >= 0 && rr + 1 < _selMapsTo.numberOfItems) ? rr + 1 : 0];
+    } else if (has) {
+        _selMenuKey = nil;
+        [self rebuildMapsToMenu];                                                   // mapsTo: the menu of the mapType, used choices struck through
+        [self refreshMapsToStrikesForRow:rr];
+        [_selMapsTo.menu removeAllItems];
+        _selMapsTo.menu.autoenablesItems = NO;
+        for (NSMenuItem* src in _mapsToCell.menu.itemArray) {
+            if (src.isSeparatorItem) { [_selMapsTo.menu addItem:[NSMenuItem separatorItem]]; continue; }
+            NSMenuItem* mi = [[NSMenuItem alloc] initWithTitle:src.title action:nil keyEquivalent:@""];
+            if (src.attributedTitle) mi.attributedTitle = src.attributedTitle;
+            [_selMapsTo.menu addItem:mi];
+        }
+        NSInteger mi = 0;
+        if (!p->mapsTo.empty()) {
+            const std::vector<std::string>& items = mapsToItems([self currentMapTypeIndex]);
+            for (size_t k = 0; k < items.size(); ++k) if (items[k] == p->mapsTo) { mi = (NSInteger)k + 1; break; }
+        }
+        [_selMapsTo selectItemAtIndex:mi];
+    } else {
+        _selMenuKey = nil;
+        [_selMapsTo selectItemAtIndex:0];
+    }
+    if (!has) {
+        for (NSInteger i = 1; i < 8; ++i) {
+            NSView* v = _selControls[(NSUInteger)i];
             if ([v isKindOfClass:[NSTextField class]]) { NSTextField* t = (NSTextField*)v; if (!t.currentEditor) { t.stringValue = @""; t.placeholderString = nil; } }
             else if ([v isKindOfClass:[NSPopUpButton class]]) [(NSPopUpButton*)v selectItemAtIndex:0];
         }
         return;
     }
-    NSString* nm = [NSString stringWithUTF8String:p->name.c_str()] ?: @"";
-    _selTitle.stringValue = fake ? @"FakeThreshold" : (nm.length ? nm : @"(no name)");
-    auto it = gParamType.find(p->paramId);
-    NSString* pt = (fake || it == gParamType.end()) ? nil : [NSString stringWithUTF8String:it->second.c_str()];
-    _selSub.stringValue = [NSString stringWithFormat:@"id %lld%@", fake ? fakeThresholdId(_entries[_cur]) : p->id, pt.length ? [@" \u00B7 " stringByAppendingString:pt] : @""];
-
-    // mapsTo: the menu of the mapType (used choices struck through), as in the old table menu
-    [self rebuildMapsToMenu];
-    [self refreshMapsToStrikesForRow:rr];
-    [_selMapsTo.menu removeAllItems];
-    _selMapsTo.menu.autoenablesItems = NO;
-    for (NSMenuItem* src in _mapsToCell.menu.itemArray) {
-        if (src.isSeparatorItem) { [_selMapsTo.menu addItem:[NSMenuItem separatorItem]]; continue; }
-        NSMenuItem* mi = [[NSMenuItem alloc] initWithTitle:src.title action:nil keyEquivalent:@""];
-        if (src.attributedTitle) mi.attributedTitle = src.attributedTitle;
-        [_selMapsTo.menu addItem:mi];
-    }
-    NSInteger mi = 0;
-    if (!p->mapsTo.empty()) {
-        const std::vector<std::string>& items = mapsToItems([self currentMapTypeIndex]);
-        for (size_t k = 0; k < items.size(); ++k) if (items[k] == p->mapsTo) { mi = (NSInteger)k + 1; break; }
-    }
-    [_selMapsTo selectItemAtIndex:mi];
-
     auto setText = [&](NSInteger idx, NSString* t) {
         NSTextField* f = (NSTextField*)_selControls[(NSUInteger)idx];
         if (!f.currentEditor) f.stringValue = t ?: @"";
     };
     setText(1, [NSString stringWithUTF8String:p->displayName.c_str()]);
-    NSTextField* dnf = (NSTextField*)_selControls[1];
-    NSCharacterSet* wsn = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    dnf.placeholderString = nil;                                 // the suggestion is filled in when the field is clicked
+    ((NSTextField*)_selControls[1]).placeholderString = nil;                        // the suggestion is filled in when the field is clicked
     setText(2, p->hasMin ? [NSString stringWithUTF8String:num(p->minValue).c_str()] : @"");
     setText(3, p->hasMax ? [NSString stringWithUTF8String:num(p->maxValue).c_str()] : @"");
     NSInteger ki = 0;
@@ -3974,11 +4049,29 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     setText(7, p->missValue ? @"" : [NSString stringWithUTF8String:num(p->value).c_str()]);
 }
 
+// Controls view: the first field chose a parameter for the chosen Console 1 control
+- (void)ctlParameterChosen:(NSInteger)idx {
+    if (_entries.empty() || !_ctlSel.length) return;
+    Entry& e = _entries[_cur];
+    const std::string nm = toStd(_ctlSel);
+    const size_t vis = visibleParamCount(e);
+    for (Param& q : e.params) if (q.mapsTo == nm) q.mapsTo.clear();           // a choice can only be used once: it moves
+    if (e.fake.mapsTo == nm) e.fake.mapsTo.clear();
+    if (idx >= 1 && (size_t)idx <= vis) e.params[(size_t)idx - 1].mapsTo = nm;
+    else if (idx == (NSInteger)vis + 1 && e.fakeThreshold) e.fake.mapsTo = nm;
+    [_table reloadData];
+    [self noteChange];
+    [self updateLearnButtons];
+    [self refreshSelCard];
+}
+
 // A field of the SELECTED card was changed: the same code as a cell edit in the old table.
 - (void)selChanged:(id)sender {
     const NSInteger i = ((NSControl*)sender).tag;
-    const NSInteger vr = _table.selectedRow;
-    if (i < 0 || i > 7 || vr < 0) return;
+    if (i < 0 || i > 7) return;
+    if (i == 0 && _viewMode == 1) { [self ctlParameterChosen:((NSPopUpButton*)sender).indexOfSelectedItem]; return; }
+    const NSInteger vr = [self selViewRow];
+    if (vr < 0) return;
     id obj = [sender isKindOfClass:[NSPopUpButton class]] ? (id)@(((NSPopUpButton*)sender).indexOfSelectedItem) : (id)((NSTextField*)sender).stringValue;
     NSTableColumn* col = [_table tableColumnWithIdentifier:kSelIdents[i]];
     if (!col) return;
@@ -5222,7 +5315,8 @@ static NSWindow* sAboutWindow = nil;
     void (^reg)(id, NSString*) = ^(id v, NSString* t) { if (v) [self->_helpTexts setObject:t forKey:v]; };
     reg(_openJsonBtn, @"Open an existing .json mapping file to edit it. Nothing in the file changes until you save. Shortcut: Shift+Cmd+O.");
     reg(_filterField, @"Show only the table rows that match the text (id, name, displayName, mapsTo). Cmd+F jumps here, Esc clears it.");
-    reg(_learnBtn, @"LEARN: opens a panel with the Console 1 controls of this map's mapType. Click a control, then move the matching control in the plugin window: the parameter you moved gets that mapsTo. The values in the table are not changed while LEARN is open, and the plugin's controls go back to them when LEARN is closed. Option-click a control to clear it. Needs the plugin GUI, which is opened for you.");
+    reg(_viewSwitch, @"Controls: the Console 1 controls of this map's mapType, where you click a control and see which parameter it has. Parameters: the table of all parameters.");
+    reg(_learnPill, @"Learn: click a Console 1 control, then move the matching control in the plugin window, and the parameter you moved gets that mapsTo. While Learn is on, the values in the table are not changed, and the plugin's controls go back to them when Learn is turned off. Option-click a control to clear it. Needs the plugin GUI, which is opened for you.");
     reg(_guiBtn, @"Open or close the plugin's own window. Moving a control there changes the value in the table, and the other way round. With an opened .json the app looks for the plugin in the VST3 folders. Shortcut: Cmd+G.");
     reg(_helpBtn, @"Turn this help line on or off. Shortcut: Cmd+/.");
     reg(_undoBtn, @"Undo the last change. Shortcut: Cmd+Z.");
@@ -6089,6 +6183,10 @@ static NSWindow* sAboutWindow = nil;
     [self guiSyncValues];
     [_table reloadData];
     if (!_entries.empty() && !_entries[_cur].params.empty()) [_table scrollRowToVisible:0];
+    if (_viewMode == 1) {                                        // the Controls page follows the map that is shown
+        if (_entries.empty() || [self currentMapTypeIndex] < 0 || mapsToItems([self currentMapTypeIndex]).empty()) [self setViewMode:0];
+        else [self buildControlsPage];
+    }
     [self refreshSelCard];
 }
 
@@ -6644,46 +6742,89 @@ static NSWindow* sAboutWindow = nil;
     [self updateGuiButton];
 }
 
-// ---------- LEARN: pick a Console 1 control, move a control in the plugin window ----------
-// The panel is a small floating window with the controls placed like on the Console 1 hardware.
+// ---------- Controls page and LEARN ----------
+// The Console 1 controls of the mapType are placed like on the hardware. Click one to choose it (the SELECTED card shows its parameter).
+// With Learn on, clicking arms the control and the next control that is moved in the plugin window gets that mapsTo.
 
-- (void)toggleLearn:(id)sender {
-    if (_learnPanel) { [self closeLearnPanel]; [self setStatusText:@"LEARN closed."]; return; }
-    if (_entries.empty()) return;
-    if ([self refuseSoftubeFile]) return;
-    if (mapsToItems([self currentMapTypeIndex]).empty()) {
-        [self setStatusText:@"This mapType has no controls to learn (a Pre map has no mapsTo choices)."];
+// Parameters | Controls
+- (void)viewModeChanged:(NSSegmentedControl*)sw { [self setViewMode:(sw.selectedSegment == 0) ? 1 : 0]; }
+
+- (void)setViewMode:(NSInteger)m {
+    if (m == 1 && (_entries.empty() || [self currentMapTypeIndex] < 0 || mapsToItems([self currentMapTypeIndex]).empty())) {
+        [self setStatusText:_entries.empty() ? @"Open a map first." : @"This mapType has no Console 1 controls to show (a Pre map has no mapsTo choices)."];
+        m = 0;
+    }
+    if (m == 0 && _learnOn) [self setLearnOn:NO];
+    _viewMode = m;
+    _viewSwitch.selectedSegment = (m == 1) ? 0 : 1;
+    _table.enclosingScrollView.hidden = (m == 1);
+    _ctlPage.hidden = (m == 0);
+    _filterField.hidden = (m == 1);
+    _selMenuKey = nil;
+    if (m == 1) {
+        if (_filterField.stringValue.length) { _filterField.stringValue = @""; [self filterChanged:nil]; }
+        [self buildControlsPage];
+    }
+    [self refreshSelCard];
+}
+
+// The Learn pill of the SELECTED card
+- (void)learnPillClicked:(id)sender { [self setLearnOn:(_learnPill.state == NSControlStateValueOn)]; }
+- (void)toggleLearn:(id)sender { [self setLearnOn:!_learnOn]; }
+- (void)closeLearnPanel { if (_learnOn) [self setLearnOn:NO]; }
+
+- (void)setLearnOn:(BOOL)on {
+    if (on) {
+        if (_entries.empty() || [self refuseSoftubeFile]) { _learnPill.state = NSControlStateValueOff; return; }
+        if (_viewMode != 1) [self setViewMode:1];
+        if (_viewMode != 1) { _learnPill.state = NSControlStateValueOff; return; }
+        if (!_guiWindow) { [self showPluginGui:nil]; if (!_guiWindow) { _learnPill.state = NSControlStateValueOff; return; } }
+        _learnOn = YES;
+        if (_ctlSel.length) { _learnArmed = _ctlSel; _learnArmedAt = [NSProcessInfo processInfo].systemUptime; }
+        [self setStatusText:_learnArmed ? [NSString stringWithFormat:@"Learn: %@ is waiting - move the matching control in the plugin window.", _learnArmed]
+                                        : @"Learn: click a Console 1 control, then move the matching control in the plugin window. Values in the table are not changed while Learn is on."];
+    } else {
+        const BOOL was = _learnOn;
+        _learnOn = NO;
+        _learnArmed = nil;
+        if (was) { [self guiSyncValues]; [self setStatusText:@"Learn is off."]; }          // the controls that were moved go back to the table's values
+    }
+    _learnPill.state = _learnOn ? NSControlStateValueOn : NSControlStateValueOff;
+    [self updateLearnButtons];
+    [self refreshSelCard];
+}
+
+// The parameter that has the mapsTo of the chosen control: its index in the parameters (the FakeThreshold one is after the last), or -1
+- (NSInteger)ctlParamIndex {
+    if (_entries.empty() || !_ctlSel.length) return -1;
+    Entry& e = _entries[_cur];
+    const std::string nm = toStd(_ctlSel);
+    const size_t vis = visibleParamCount(e);
+    for (size_t i = 0; i < vis; ++i) if (e.params[i].mapsTo == nm) return (NSInteger)i;
+    if (e.fakeThreshold && e.fake.mapsTo == nm) return (NSInteger)vis;
+    return -1;
+}
+
+// The table row (as shown) of the parameter that the SELECTED card is about, or -1
+- (NSInteger)selViewRow {
+    if (_viewMode == 1) { const NSInteger rr = [self ctlParamIndex]; return rr < 0 ? -1 : [self viewRowForParamIndex:rr]; }
+    return _table.selectedRow;
+}
+
+- (void)buildControlsPage {
+    if (!_ctlPage) return;
+    for (NSView* v in [_ctlPage.subviews copy]) [v removeFromSuperview];
+    _ctlGrid = nil; _ctlMsg = nil; _learnButtons = nil; _learnShiftBtn = nil;
+    const NSInteger type = [self currentMapTypeIndex];
+    if (_entries.empty() || type < 0 || mapsToItems(type).empty()) {
+        _ctlMsg = [NSTextField labelWithString:_entries.empty() ? @"No map open." : @"This mapType has no Console 1 controls to show."];
+        _ctlMsg.font = [NSFont systemFontOfSize:14];
+        _ctlMsg.textColor = SC_SECOND;
+        [_ctlPage addSubview:_ctlMsg];
+        [self layoutControlsPage];
         return;
     }
-    if (!_guiWindow) { [self showPluginGui:nil]; if (!_guiWindow) return; }
-    _learnHasPos = NO;
-    _learnShift = NO;
-    [self buildLearnPanel];
-    [self setStatusText:@"LEARN: click a Console 1 control in the panel (it turns orange), then move the matching control in the plugin window. Values in the table are not changed while LEARN is open."];
-}
-
-- (void)learnRememberSize {
-    if (_learnPanel && _learnLogicalW > 0) _learnScale = _learnPanel.contentView.frame.size.width / _learnLogicalW;
-}
-
-- (void)closeLearnPanel {
-    [self learnRememberSize];
-    if (_learnObserver) { [[NSNotificationCenter defaultCenter] removeObserver:_learnObserver]; _learnObserver = nil; }
-    NSPanel* p = _learnPanel;
-    _learnArmed = nil;
-    _learnPanel = nil;
-    _learnButtons = nil;
-    _learnBanner = nil;
-    _learnShiftBtn = nil;
-    if (p) { p.delegate = nil; [p close]; }
-    _learnBtn.title = @"LEARN";
-    [self guiSyncValues];                                        // the controls that were moved to map them go back to the table's values
-}
-
-- (void)buildLearnPanel {
-    const NSInteger type = [self currentMapTypeIndex];
     const std::vector<std::string>& items = mapsToItems(type);
-    if (items.empty()) { [self closeLearnPanel]; return; }
     auto has = [&](const std::string& n) { for (const std::string& q : items) if (q == n) return true; return false; };
 
     struct Placed { std::string name, shift, label; double col, level; bool button; };
@@ -6691,7 +6832,7 @@ static NSWindow* sAboutWindow = nil;
     double extra = 0;                                            // a control without a place on the grid gets a row of its own at the bottom
     for (const std::string& n : items) {
         if (n.empty()) continue;
-        if (scEndsWith(n, "_Shift") && has(n.substr(0, n.size() - 6))) continue;      // reached with the Shift button of the panel
+        if (scEndsWith(n, "_Shift") && has(n.substr(0, n.size() - 6))) continue;      // reached with the Shift button
         if (n == "SHAPE_HardGate") continue;                                          // Hard Gate is Shift + Gate
         Placed pl;
         pl.name = n;
@@ -6710,55 +6851,15 @@ static NSWindow* sAboutWindow = nil;
         return false;
     };
 
-    const CGFloat padX = 18, cellW = 92, mainH = 64, pitch = 74, headH = 84, footH = 30;
+    const CGFloat padX = 18, cellW = 92, mainH = 64, pitch = 74, headH = 40, footH = 8;
     const double lastLevel = 3.5 + (extra > 0 ? 1 + floor((extra - 1) / 4.0) : 0);
     const CGFloat pw = padX * 2 + 4 * cellW;
     const CGFloat ph = headH + (CGFloat)lastLevel * pitch + mainH + footH;
-
-    NSPanel* pn = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, pw, ph)
-                                             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskUtilityWindow
-                                               backing:NSBackingStoreBuffered defer:NO];
-    pn.releasedWhenClosed = NO;
-    pn.floatingPanel = YES;
-    pn.hidesOnDeactivate = NO;
-    pn.becomesKeyOnlyIfNeeded = YES;
-    pn.delegate = self;
-    NSString* typeName = mapTypeTitles()[(NSUInteger)type];
-    pn.title = [NSString stringWithFormat:@"LEARN - %@", typeName];
-    // Everything is laid out in pw x ph and drawn scaled to the window, which keeps its proportions when it is resized
-    NSView* host = pn.contentView;
-    host.autoresizesSubviews = NO;
-    SCBoxView* v = [[SCBoxView alloc] initWithFrame:NSMakeRect(0, 0, pw, ph)];
+    _ctlLW = pw; _ctlLH = ph;
+    NSView* v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, pw, ph)];
     v.autoresizesSubviews = NO;
-    [host addSubview:v];
-    _learnLogicalW = pw;
-    pn.contentAspectRatio = NSMakeSize(pw, ph);
-    pn.contentMinSize = NSMakeSize(pw * 0.6, ph * 0.6);
-    if (_learnScale > 0.3) [pn setContentSize:NSMakeSize(pw * _learnScale, ph * _learnScale)];
-    {
-        __weak NSView* wv = v;
-        __weak NSView* wh = host;
-        const NSSize logical = NSMakeSize(pw, ph);
-        void (^fit)(void) = ^{ NSView* a = wv; NSView* b = wh; if (!a || !b) return; a.frame = b.bounds; [a setBoundsSize:logical]; a.needsDisplay = YES; };
-        fit();
-        _learnObserver = [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidResizeNotification object:pn queue:nil
-                                                                        usingBlock:^(NSNotification* note) { fit(); }];
-    }
-
-    _learnBanner = [NSTextField wrappingLabelWithString:@""];
-    _learnBanner.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium];
-    _learnBanner.frame = NSMakeRect(padX, ph - 58, pw - 2 * padX, 32);
-    [v addSubview:_learnBanner];
-    NSTextField* legend = [NSTextField labelWithString:@"grey = free    green = used (the id)    Option-click = clear"];
-    legend.font = [NSFont systemFontOfSize:10];
-    legend.textColor = [NSColor secondaryLabelColor];
-    legend.frame = NSMakeRect(padX, 10, pw - 2 * padX - 74, 14);
-    [v addSubview:legend];
-    NSButton* doneBtn = [NSButton buttonWithTitle:@"Done" target:self action:@selector(toggleLearn:)];
-    doneBtn.controlSize = NSControlSizeSmall;
-    doneBtn.font = [NSFont systemFontOfSize:11];
-    doneBtn.frame = NSMakeRect(pw - padX - 64, 6, 64, 22);
-    [v addSubview:doneBtn];
+    [_ctlPage addSubview:v];
+    _ctlGrid = v;
 
     auto levelOf = [&](double col, double level, bool button) { return (!button && (col == 0 || col == 3)) ? level + 0.5 : level; };
     _learnButtons = [NSMutableArray array];
@@ -6778,7 +6879,7 @@ static NSWindow* sAboutWindow = nil;
         k.title = ttl;
         k.square = square;
         __weak SCKnobView* wk = k;
-        __weak AppDelegate* wd = ws;                              // a copy that belongs to this call, not a reference to the caller's variable
+        __weak AppDelegate* wd = ws;
         k.onClick = ^(BOOL option) { SCKnobView* kk = wk; AppDelegate* dd = wd; if (kk && dd) [dd learnPickKnob:kk option:option]; };
         [v addSubview:k];
         [_learnButtons addObject:k];
@@ -6792,13 +6893,12 @@ static NSWindow* sAboutWindow = nil;
             scLearnLabel(pl.name, band);
             NSTextField* bl = [NSTextField labelWithString:[NSString stringWithUTF8String:band.c_str()]];
             bl.font = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-            bl.textColor = [NSColor secondaryLabelColor];
+            bl.textColor = SC_SECOND;
             bl.alignment = NSTextAlignmentCenter;
             bl.frame = NSMakeRect(x, yTop + 2, cellW, 16);
             [v addSubview:bl];
         }
     }
-
     {   // the Shift button of the hardware: press it first, then the controls are the shift functions
         SCKnobView* sb = [[SCKnobView alloc] initWithFrame:NSMakeRect(padX + 1.5 * cellW, ph - headH - 3.5 * pitch - mainH, cellW, mainH)];
         sb.name = @"__shift";
@@ -6808,37 +6908,43 @@ static NSWindow* sAboutWindow = nil;
         [v addSubview:sb];
         _learnShiftBtn = sb;
     }
-    _learnPanel = pn;
-    _learnBtn.title = @"LEARN (on)";
+    BOOL stillThere = NO;                                         // the chosen control must exist in this mapType
+    for (SCKnobView* k in _learnButtons) if ([k.name isEqualToString:_ctlSel] || [k.shiftName isEqualToString:_ctlSel]) stillThere = YES;
+    if (!stillThere) _ctlSel = nil;
+    [self layoutControlsPage];
     [self updateLearnButtons];
-    if (_learnHasPos) {
-        [pn setFrameTopLeftPoint:_learnTopLeft];
-    } else {
-        const NSRect gf = _guiWindow.frame;
-        const NSRect vis = (_guiWindow.screen ?: [NSScreen mainScreen]).visibleFrame;
-        CGFloat x = NSMaxX(gf) + 10;
-        if (x + pw > NSMaxX(vis)) x = NSMinX(gf) - pw - 10;
-        if (x < NSMinX(vis)) x = NSMaxX(vis) - pw;
-        [pn setFrameTopLeftPoint:NSMakePoint(x, NSMaxY(gf))];
-    }
-    [pn orderFront:nil];
 }
 
-// The mapType changed (another map tab): the panel shows the controls of the new type, in the same place
+// The controls are drawn as large as the page allows (never more than 1.6 times), in the middle
+- (void)layoutControlsPage {
+    if (!_ctlPage) return;
+    const NSRect b = _ctlPage.bounds;
+    if (_ctlGrid && _ctlLW > 0 && _ctlLH > 0) {
+        const CGFloat k = MAX(0.3, MIN(1.6, MIN((b.size.width - 40) / _ctlLW, (b.size.height - 40) / _ctlLH)));
+        const NSSize sz = NSMakeSize(floor(_ctlLW * k), floor(_ctlLH * k));
+        _ctlGrid.frame = NSMakeRect(floor((b.size.width - sz.width) / 2), floor((b.size.height - sz.height) / 2), sz.width, sz.height);
+        [_ctlGrid setBoundsSize:NSMakeSize(_ctlLW, _ctlLH)];
+        _ctlGrid.needsDisplay = YES;
+    }
+    if (_ctlMsg) {
+        [_ctlMsg sizeToFit];
+        _ctlMsg.frame = NSMakeRect(floor((b.size.width - _ctlMsg.frame.size.width) / 2), floor(b.size.height / 2), _ctlMsg.frame.size.width, _ctlMsg.frame.size.height);
+    }
+}
+
+// The mapType changed (another map tab): the page shows the controls of the new type
 - (void)rebuildLearnPanelIfOpen {
-    if (!_learnPanel) return;
-    const NSRect f = _learnPanel.frame;
-    _learnTopLeft = NSMakePoint(NSMinX(f), NSMaxY(f));
-    _learnHasPos = YES;
-    [self closeLearnPanel];
-    if (!_entries.empty() && !mapsToItems([self currentMapTypeIndex]).empty()) [self buildLearnPanel];
+    if (_viewMode != 1) return;
+    if (!_entries.empty() && [self currentMapTypeIndex] >= 0 && !mapsToItems([self currentMapTypeIndex]).empty()) [self buildControlsPage];
+    else [self setViewMode:0];
+    [self refreshSelCard];
 }
 
 - (void)updateLearnButtons {
-    if (!_learnPanel || _entries.empty()) return;
+    if (!_ctlGrid || _entries.empty()) return;
     for (SCKnobView* k in _learnButtons) {
         NSString* act = _learnShift ? k.shiftName : k.name;               // with Shift on, the same place is the shift function
-        if (!act.length) { k.idText = @""; k.state = 3; k.onClick = k.onClick; continue; }   // nothing on this place in shift mode
+        if (!act.length) { k.idText = @""; k.state = 3; k.picked = NO; continue; }   // nothing on this place in shift mode
         const std::string nm = toStd(act);
         long long usedId = -1;
         bool used = false;
@@ -6850,28 +6956,29 @@ static NSWindow* sAboutWindow = nil;
         }
         k.idText = used ? [NSString stringWithFormat:@"%lld", usedId] : @"";
         k.state = (_learnArmed && [_learnArmed isEqualToString:act]) ? 2 : (used ? 1 : 0);
+        k.picked = [act isEqualToString:_ctlSel];
     }
     _learnShiftBtn.state = _learnShift ? 2 : 0;
-    _learnPanel.title = [NSString stringWithFormat:@"LEARN - %@%@", mapTypeTitles()[(NSUInteger)MAX((NSInteger)0, [self currentMapTypeIndex])], _learnShift ? @"  (shift)" : @""];
-    if (_learnArmed) {
-        _learnBanner.stringValue = [NSString stringWithFormat:@"Waiting: move the control for %@ in the plugin window.", _learnArmed];
-        _learnBanner.textColor = SC_WARN;
-    } else {
-        _learnBanner.stringValue = _learnShift ? @"Shift is on: the same places, now the shift functions. Click one, then move the matching control in the plugin window."
-                                               : @"Click a control below, then move the matching control in the plugin window. Shift = the shift functions.";
-        _learnBanner.textColor = [NSColor secondaryLabelColor];
-    }
 }
 
-// The Shift button of the panel
+// The Shift button of the page: the same places, now the shift functions
 - (void)learnShiftToggled:(id)sender {
+    NSString* old = _ctlSel;
     _learnShift = !_learnShift;
     _learnArmed = nil;
+    _ctlSel = nil;
+    for (SCKnobView* k in _learnButtons) {                                // the chosen place stays chosen
+        if (![k.name isEqualToString:old] && ![k.shiftName isEqualToString:old]) continue;
+        NSString* act = _learnShift ? k.shiftName : k.name;
+        if (act.length) _ctlSel = act;
+    }
+    if (_learnOn && _ctlSel.length) { _learnArmed = _ctlSel; _learnArmedAt = [NSProcessInfo processInfo].systemUptime; }
     [self updateLearnButtons];
-    [self setStatusText:_learnShift ? @"LEARN: Shift is on - the controls are the shift functions." : @"LEARN: Shift is off."];
+    [self refreshSelCard];
+    [self setStatusText:_learnShift ? @"Shift is on: the controls are the shift functions." : @"Shift is off."];
 }
 
-// A knob of the panel was clicked: the normal or the shift function of that place
+// A control of the page was clicked: the normal or the shift function of that place
 - (void)learnPickKnob:(SCKnobView*)k option:(BOOL)option {
     NSString* act = _learnShift ? k.shiftName : k.name;
     if (!act.length) return;
@@ -6887,30 +6994,33 @@ static NSWindow* sAboutWindow = nil;
         for (Param& q : e.params) if (q.mapsTo == nm) { q.mapsTo.clear(); any = YES; }
         if (e.fake.mapsTo == nm) { e.fake.mapsTo.clear(); any = YES; }
         _learnArmed = nil;
+        _ctlSel = nms;
         [_table reloadData];
         [self noteChange];
         [self updateLearnButtons];
-        [self setStatusText:any ? [NSString stringWithFormat:@"LEARN: %@ cleared.", nms]
-                                : [NSString stringWithFormat:@"LEARN: %@ was not used.", nms]];
+        [self refreshSelCard];
+        [self setStatusText:any ? [NSString stringWithFormat:@"%@ cleared.", nms] : [NSString stringWithFormat:@"%@ was not used.", nms]];
         return;
     }
-    if (_learnArmed && [_learnArmed isEqualToString:nms]) {
-        _learnArmed = nil;
-        [self setStatusText:@"LEARN: nothing selected."];
-    } else {
+    _ctlSel = nms;
+    if (_learnOn) {
         _learnArmed = nms;
         _learnArmedAt = [NSProcessInfo processInfo].systemUptime;
-        [self setStatusText:[NSString stringWithFormat:@"LEARN: %@ is orange - now move the matching control in the plugin window.", nms]];
+        [self setStatusText:[NSString stringWithFormat:@"Learn: %@ is waiting - now move the matching control in the plugin window.", nms]];
+    } else {
+        _learnArmed = nil;
+        [self setStatusText:[NSString stringWithFormat:@"%@ chosen. Press Learn to find its parameter by moving it in the plugin window, or choose the parameter in the card.", nms]];
     }
     [self updateLearnButtons];
+    [self refreshSelCard];
 }
 
-// A control was moved while a Console 1 control was picked: that parameter gets the mapsTo. Returns YES when something was assigned.
+// A control was moved while a Console 1 control was waiting: that parameter gets the mapsTo. Returns YES when something was assigned.
 - (BOOL)learnAssignParamIndex:(size_t)idx {
     if ([NSProcessInfo processInfo].systemUptime - _learnArmedAt < 0.3) return NO;     // not the plugin's own chatter right after the click
     Entry& e = _entries[_cur];
     if (idx >= visibleParamCount(e)) {
-        [self setStatusText:@"LEARN: that parameter is hidden by \"last id\". Move another control."];
+        [self setStatusText:@"Learn: that parameter is hidden by \"last id\". Move another control."];
         return NO;
     }
     const std::string nm = toStd(_learnArmed);
@@ -6919,10 +7029,11 @@ static NSWindow* sAboutWindow = nil;
     e.params[idx].mapsTo = nm;
     NSString* done = _learnArmed;
     _learnArmed = nil;
+    _ctlSel = done;
     [self updateLearnButtons];
+    [self refreshSelCard];
     [_table reloadData];
-    [self setStatusText:[NSString stringWithFormat:@"LEARN: %@ = id %lld (%s). Pick the next control.",
-                         done, e.params[idx].id, e.params[idx].name.c_str()]];
+    [self setStatusText:[NSString stringWithFormat:@"Learn: %@ = id %lld (%s). Click the next control.", done, e.params[idx].id, e.params[idx].name.c_str()]];
     return YES;
 }
 
@@ -6935,7 +7046,7 @@ static NSWindow* sAboutWindow = nil;
     for (size_t i = 0; i < plist.size(); ++i) {
         if (plist[i].missParamId || plist[i].paramId != pid) continue;
         foundIdx = i;
-        if (!_learnPanel && plist[i].value != v) { plist[i].value = v; changed = YES; }     // while LEARN is open the table values are left alone
+        if (!_learnOn && plist[i].value != v) { plist[i].value = v; changed = YES; }     // while LEARN is open the table values are left alone
         break;
     }
     if (_learnArmed && foundIdx != (size_t)-1 && [self learnAssignParamIndex:foundIdx]) changed = YES;
@@ -7029,7 +7140,7 @@ static NSWindow* sAboutWindow = nil;
 - (void)guiRestart:(int)flags {
     if (!_gui || !_gui->controller || _entries.empty()) return;
     if (!(flags & Steinberg::Vst::kParamValuesChanged)) return;
-    if (_learnPanel) return;                                     // LEARN only maps: the table values stay
+    if (_learnOn) return;                                        // LEARN only maps: the table values stay
     BOOL changed = NO;
     for (Param& p : _entries[_cur].params) {
         if (p.missParamId) continue;
@@ -7067,13 +7178,6 @@ static NSWindow* sAboutWindow = nil;
 }
 
 - (void)windowWillClose:(NSNotification*)n {
-    if (_learnPanel && n.object == _learnPanel) {              // the panel's own close button
-        [self learnRememberSize];
-        if (_learnObserver) { [[NSNotificationCenter defaultCenter] removeObserver:_learnObserver]; _learnObserver = nil; }
-        _learnArmed = nil; _learnPanel.delegate = nil; _learnPanel = nil; _learnButtons = nil; _learnBanner = nil; _learnShiftBtn = nil;
-        _learnBtn.title = @"LEARN";
-        return;
-    }
     if (n.object != _guiWindow) return;
     [self guiCommit];
     [self closeGuiClosingWindow:NO];
@@ -7357,7 +7461,7 @@ static NSWindow* sAboutWindow = nil;
     NSInteger t = [self currentMapTypeIndex];
     if (t == _mapsToCellType) return;
     _mapsToCellType = t;
-    if (_learnPanel) dispatch_async(dispatch_get_main_queue(), ^{ [self rebuildLearnPanelIfOpen]; });
+    if (_viewMode == 1) dispatch_async(dispatch_get_main_queue(), ^{ [self rebuildLearnPanelIfOpen]; });
     NSMenu* m = _mapsToCell.menu;
     m.autoenablesItems = NO;
     [m removeAllItems];

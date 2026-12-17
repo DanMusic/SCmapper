@@ -43,6 +43,7 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
   when the field loses focus or Return is pressed, to the parameter/map that was being edited (not the one clicked next), and
   the focus ring goes away.
 - Zoom (Size 100 / 125 / 150 %, Cmd+ / Cmd-) in Settings, once the redesign is finished. The window itself stays freely resizable.
+- Speed: opening a map got slow after the redesign (Dan, 17/12 night). Suspects: reloadPluginList re-reads the index of all maps (scMapIndex) at every open; refreshSelCard/noteChange run often. Measure first, then cache.
 
 ## Important lessons
 - Redesign step 2 (17/12): toolbar + sidebar + Settings page coded (patches/apply_chrome47.py). The old editor is still laid out in
