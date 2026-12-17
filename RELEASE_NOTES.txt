@@ -5,6 +5,8 @@ SCmapper release notes
 ----------------------------
 - "Find in Finder..." (Plugins page) and File > Open Plugin... (Cmd+O) are gone. Console 1 only reads plugins in the
   standard VST3 folders, so a map for a plugin anywhere else could never be loaded. Plugins are chosen from the list.
+- New look: the same palette as C1 MIDI and Plugin Scanner, with a macOS-blue accent (orange is now only for warnings).
+  View > Appearance lets you choose Automatic (follows macOS), Dark or Light. The app is no longer always dark.
 
 1.0.1 - 12 December 2026
 ----------------------------

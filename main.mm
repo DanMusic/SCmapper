@@ -1903,6 +1903,52 @@ static const Param* matchPluginParam(const Param& p,
     return nullptr;
 }
 
+// ---------- Palette (one place for every colour; the same "Calm" palette as C1 MIDI and Plugin Scanner) ----------
+// Dark and light version of each colour. A colour made with scDyn follows the appearance of the view it is drawn in,
+// so Automatic / Dark / Light only needs NSApp.appearance to change.
+static NSColor* scHex(int rgb) {
+    return [NSColor colorWithSRGBRed:((rgb >> 16) & 255) / 255.0 green:((rgb >> 8) & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1.0];
+}
+static NSColor* scDyn(int darkRgb, int lightRgb) {
+    return [NSColor colorWithName:nil dynamicProvider:^NSColor*(NSAppearance* ap) {
+        NSAppearanceName n = [ap bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+        return scHex([n isEqualToString:NSAppearanceNameDarkAqua] ? darkRgb : lightRgb);
+    }];
+}
+#define SC_PALETTE_COLOR(fn, d, l) \
+    __attribute__((unused)) static NSColor* fn(void) { static NSColor* c; static dispatch_once_t t; dispatch_once(&t, ^{ c = scDyn(d, l); }); return c; }
+SC_PALETTE_COLOR(scColorBG,      0x1C1D20, 0xF2F2F5)   // the window
+SC_PALETTE_COLOR(scColorSidebar, 0x161719, 0xE8E8EC)   // the sidebar
+SC_PALETTE_COLOR(scColorPanel,   0x212226, 0xFAFAFB)   // the boxes
+SC_PALETTE_COLOR(scColorCard,    0x2B2C31, 0xFFFFFF)   // cards and fields inside the boxes
+SC_PALETTE_COLOR(scColorLine,    0x3A3B41, 0xD6D6DB)   // thin lines
+SC_PALETTE_COLOR(scColorText,    0xF2F2F4, 0x1D1D1F)
+SC_PALETTE_COLOR(scColorSecond,  0xA3A5AD, 0x6E6E73)
+SC_PALETTE_COLOR(scColorDim,     0x6E7076, 0x76767C)
+SC_PALETTE_COLOR(scColorAccent,  0x0A84FF, 0x007AFF)   // macOS blue
+SC_PALETTE_COLOR(scColorWarn,    0xFF9F0A, 0xB35900)   // orange: warnings only
+#define SC_BG      scColorBG()
+#define SC_SIDEBAR scColorSidebar()
+#define SC_PANEL   scColorPanel()
+#define SC_CARD    scColorCard()
+#define SC_LINE    scColorLine()
+#define SC_TEXT    scColorText()
+#define SC_SECOND  scColorSecond()
+#define SC_DIM     scColorDim()
+#define SC_ACCENT  scColorAccent()
+#define SC_WARN    scColorWarn()
+
+// Appearance setting: 0 = Automatic (follows macOS), 1 = Dark, 2 = Light. Saved in the user defaults as auto / dark / light.
+static NSInteger scAppearanceIndex(void) {
+    NSString* m = [[NSUserDefaults standardUserDefaults] stringForKey:@"Appearance"];
+    return [m isEqualToString:@"dark"] ? 1 : ([m isEqualToString:@"light"] ? 2 : 0);
+}
+static void scApplyAppearance(void) {
+    const NSInteger i = scAppearanceIndex();
+    [NSApplication sharedApplication].appearance = i == 1 ? [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]
+                                                : (i == 2 ? [NSAppearance appearanceNamed:NSAppearanceNameAqua] : nil);
+}
+
 // ---------- GUI ----------
 
 // The parameter table: click and drag up/down in the "value" column changes the value; a plain click edits it as before
@@ -1915,9 +1961,9 @@ static const Param* matchPluginParam(const Param& p,
 - (void)beginEditingViewRow:(NSInteger)row column:(NSInteger)col;
 @end
 
-// The selected rows are tinted orange (the accent colour of the app) instead of the system blue
-static void scDrawOrangeSelection(NSTableView* tv, NSRect clip) {
-    [[NSColor colorWithSRGBRed:0.949 green:0.651 blue:0.353 alpha:0.30] setFill];
+// The selected rows are tinted with the accent colour (macOS blue, in both appearances); drawn here because the system highlight is switched off
+static void scDrawSelection(NSTableView* tv, NSRect clip) {
+    [[SC_ACCENT colorWithAlphaComponent:0.30] setFill];
     [tv.selectedRowIndexes enumerateIndexesUsingBlock:^(NSUInteger r, BOOL* stop) {
         NSRectFillUsingOperation(NSIntersectionRect([tv rectOfRow:(NSInteger)r], clip), NSCompositingOperationSourceOver);
     }];
@@ -1928,12 +1974,12 @@ static void scDrawOrangeSelection(NSTableView* tv, NSRect clip) {
 @end
 
 @implementation SCParamTable
-- (void)highlightSelectionInClipRect:(NSRect)clip { scDrawOrangeSelection(self, clip); }
+- (void)highlightSelectionInClipRect:(NSRect)clip { scDrawSelection(self, clip); }
 // A cell with a value that is not valid gets a yellow background
 - (void)drawRow:(NSInteger)row clipRect:(NSRect)clip {
     id<SCParamTableDragTarget> t = _dragTarget;
-    if ([self isRowSelected:row]) {                              // orange selection drawn here (the system highlight is switched off)
-        [[NSColor colorWithSRGBRed:0.949 green:0.651 blue:0.353 alpha:0.30] setFill];
+    if ([self isRowSelected:row]) {                              // selection drawn here (the system highlight is switched off)
+        [[SC_ACCENT colorWithAlphaComponent:0.30] setFill];
         NSRectFillUsingOperation(NSIntersectionRect([self rectOfRow:row], clip), NSCompositingOperationSourceOver);
     }
     for (NSString* cid in @[@"setValueForDisplay", @"id", @"name", @"value"]) {
@@ -2364,12 +2410,7 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
     return [[a stringByResolvingSymlinksInPath] isEqualToString:[b stringByResolvingSymlinksInPath]];
 }
 
-// ---------- Look (as in the C1 MIDI editor): dark window, rounded boxes ----------
-static NSColor* scHex(int rgb) {
-    return [NSColor colorWithSRGBRed:((rgb >> 16) & 255) / 255.0 green:((rgb >> 8) & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1.0];
-}
-#define SC_PANEL scHex(0x222429)       // the boxes
-#define SC_BG    scHex(0x1C1D21)       // the window
+// ---------- Look: rounded boxes (the colours are in the palette further up) ----------
 @interface SCBoxView : NSView
 @end
 @implementation SCBoxView
@@ -2408,8 +2449,8 @@ static NSColor* scHex(int rgb) {
     CGFloat lw;
     if (self.state == 2)      { fill = scHex(0xF2A65A); cap = scHex(0xE08A2E); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); labelColor = scHex(0xF2A65A); lw = 3.5; }
     else if (self.state == 1) { fill = scHex(0x1E6B58); cap = scHex(0x15493D); line = scHex(0x4FD1B5); ink = scHex(0xE9FFF9); labelColor = scHex(0xD8DAE0); lw = 3; }
-    else if (self.state == 3) { fill = scHex(0x25272D); cap = scHex(0x25272D); line = scHex(0x33363D); ink = scHex(0x33363D); labelColor = scHex(0x33363D); lw = 1.5; }
-    else                      { fill = scHex(0x30323A); cap = scHex(0x25272D); line = scHex(0x6A6E79); ink = scHex(0x8A8D96); labelColor = [NSColor secondaryLabelColor]; lw = 2; }
+    else if (self.state == 3) { fill = scDyn(0x25272D, 0xEAEAEE); cap = fill; line = scDyn(0x33363D, 0xD6D6DB); ink = line; labelColor = line; lw = 1.5; }
+    else                      { fill = scDyn(0x30323A, 0xE6E6EB); cap = scDyn(0x25272D, 0xD6D6DB); line = scDyn(0x6A6E79, 0xA8A8B0); ink = scDyn(0x8A8D96, 0x6E6E73); labelColor = [NSColor secondaryLabelColor]; lw = 2; }
     if (self.yellow) {
         if (self.state == 2) { fill = scHex(0xFFD84A); cap = scHex(0xE9BE2B); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); labelColor = scHex(0xFFD84A); lw = 3.5; }
         else { fill = scHex(0x8C7625); cap = scHex(0x6E5C1B); line = scHex(0xC9AB3B); ink = scHex(0xFFE9A0); labelColor = scHex(0xC9AB3B); lw = 2.5; }
@@ -2493,10 +2534,10 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 @interface SCListTable : NSTableView
 @end
 @implementation SCListTable
-- (void)highlightSelectionInClipRect:(NSRect)clip { scDrawOrangeSelection(self, clip); }
-- (void)drawRow:(NSInteger)row clipRect:(NSRect)clip {           // the orange selection of the map list (the system highlight is switched off)
+- (void)highlightSelectionInClipRect:(NSRect)clip { scDrawSelection(self, clip); }
+- (void)drawRow:(NSInteger)row clipRect:(NSRect)clip {           // the selection of the map list (the system highlight is switched off)
     if ([self isRowSelected:row]) {
-        [[NSColor colorWithSRGBRed:0.949 green:0.651 blue:0.353 alpha:0.30] setFill];
+        [[SC_ACCENT colorWithAlphaComponent:0.30] setFill];
         NSRectFillUsingOperation(NSIntersectionRect([self rectOfRow:row], clip), NSCompositingOperationSourceOver);
     }
     [super drawRow:row clipRect:clip];
@@ -2594,7 +2635,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     BOOL _noParamIdOk;             // the opened file is a SCMap... file: it may leave out paramId
     Entry _pluginDefaults;         // the plugin's own values, as read when the plugin was opened
     BOOL _hasPluginDefaults;       // NO when a .json file was opened
-    std::map<unsigned long long, double> _defPid;   // the plugin's default value per paramId (for the orange values)
+    std::map<unsigned long long, double> _defPid;   // the plugin's default value per paramId (for the blue values)
     std::map<long long, double> _defId;             // ... and per id
     std::string _defPluginId;                       // the plugin these defaults belong to (empty = none known)
     Entry _clip;                   // "Copy map" clipboard
@@ -3221,7 +3262,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         @"name": @"The parameter's name as the plugin reports it. Read only.",
         @"mapsTo": @"Which Console 1 control moves this parameter. The choices depend on the mapType. Each choice can only be used once per map.",
         @"displayName": [NSString stringWithFormat:@"Optional short label for this parameter that Console 1 can show on its display. Console 1 shows at most %lu characters: a longer name is allowed, but the rest is cut off there (you get a reminder, and the cell turns yellow). It does not have to be unique.", (unsigned long)kMaxDisplayNameChars],
-        @"value": @"The parameter's value, 0 to 1. Click and type, or drag up and down with the mouse. With the plugin GUI open the two follow each other. Esc cancels what you are typing. A value in orange is different from the plugin's own default value.",
+        @"value": @"The parameter's value, 0 to 1. Click and type, or drag up and down with the mouse. With the plugin GUI open the two follow each other. Esc cancels what you are typing. A value in blue is different from the plugin's own default value.",
         @"minValue": @"Optional (0 to 1, max 6 decimals). Can be used alone: maxValue then counts as 1.0. The value is placed inside the range, so value 0.5 with minValue 0.6 becomes 0.8 (halfway between 0.6 and 1.0). To flip the direction, fill in both and set minValue above maxValue.",
         @"maxValue": @"Optional (0 to 1, max 6 decimals). Can be used alone: minValue then counts as 0.0. The value is placed inside the range, so value 0.5 with maxValue 0.4 becomes 0.2 (halfway between 0.0 and 0.4). To flip the direction, fill in both and set minValue above maxValue.",
         @"knobMode": @"Optional: how Console 1's knob acts on this parameter (BIPOLAR, REVERSED, SINGLE, SPREAD or SPREAD_REVERSED). Empty = the line is left out.",
@@ -3273,7 +3314,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 
 - (void)addPluginPanel:(NSView*)c W:(CGFloat)W H:(CGFloat)H {
     const CGFloat LEFT = 400;                                    // width of the left panel
-    [NSApplication sharedApplication].appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    scApplyAppearance();                                         // Automatic / Dark / Light (View > Appearance)
     _window.backgroundColor = SC_BG;
     {   // a box behind each section: the top bar with the title, the tabs with the table, and the fields on the right
         const CGFloat pX = W - 20 - 300;
@@ -3374,7 +3415,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [self reloadPluginList];
     if (![[NSFileManager defaultManager] fileExistsAtPath:scInstalledFile()])      // the first time: scan
         dispatch_async(dispatch_get_main_queue(), ^{ [self scanInstalled:nil]; });
-    _status.textColor = scHex(0xF2A65A);                        // the status line is orange, so it is noticed
+    _status.textColor = [NSColor labelColor];                   // the status line is in the normal text colour
     _idLabel.hidden = YES;                                      // the pluginId is only needed in the file
     [self scaleLayoutW:W + LEFT - 16 H:H in:c];
 }
@@ -4245,7 +4286,7 @@ static NSWindow* sAboutWindow = nil;
         compB.frame = NSMakeRect(W - M - 190, H - M - 24, 190, 28);
         compB.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
         compB.enabled = canComplete;
-        compB.bezelColor = canComplete ? [NSColor systemOrangeColor] : nil;          // stands out when it can be used
+        compB.bezelColor = canComplete ? SC_ACCENT : nil;          // stands out when it can be used
         [cv addSubview:compB];
         __weak id ws = self;
         __weak NSButton* wComp = compB;
@@ -4420,10 +4461,10 @@ static NSWindow* sAboutWindow = nil;
 }
 
 - (void)updateHelpButtonLook {
-    _helpBtn.bezelColor = _helpOn ? scHex(0xF2A65A) : nil;
+    _helpBtn.bezelColor = _helpOn ? SC_ACCENT : nil;
     _helpBtn.attributedTitle = [[NSAttributedString alloc] initWithString:@"?" attributes:@{
         NSFontAttributeName: [NSFont boldSystemFontOfSize:13],
-        NSForegroundColorAttributeName: _helpOn ? scHex(0x1C1D21) : [NSColor labelColor] }];
+        NSForegroundColorAttributeName: _helpOn ? [NSColor whiteColor] : [NSColor labelColor] }];
 }
 
 - (void)setupHelp:(CGFloat)W H:(CGFloat)H {
@@ -4558,6 +4599,15 @@ static NSWindow* sAboutWindow = nil;
 }
 
 - (void)setStatusText:(NSString*)s { _status.stringValue = s; _status.toolTip = s; [_status display]; }
+
+// View > Appearance > Automatic / Dark / Light (the item's tag is 0 / 1 / 2)
+- (void)setAppearanceMode:(NSMenuItem*)item {
+    static NSString* const modes[] = { @"auto", @"dark", @"light" };
+    [[NSUserDefaults standardUserDefaults] setObject:modes[MAX(0, MIN(2, (int)item.tag))] forKey:@"Appearance"];
+    scApplyAppearance();
+    _window.backgroundColor = SC_BG;
+    for (NSWindow* w in NSApp.windows) { [w.contentView setNeedsDisplay:YES]; [w displayIfNeeded]; }
+}
 
 - (void)setButtonsEnabled:(BOOL)on {
     _openJsonBtn.enabled = on;
@@ -4754,6 +4804,7 @@ static NSWindow* sAboutWindow = nil;
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
     SEL a = item.action;
     if (a == @selector(openJson:)) return _openJsonBtn.enabled;
+    if (a == @selector(setAppearanceMode:)) { item.state = (item.tag == scAppearanceIndex()) ? NSControlStateValueOn : NSControlStateValueOff; return YES; }
     if (a == @selector(save:)) return _saveBtn.enabled;
     if (a == @selector(saveAs:)) return !_entries.empty();
     if (a == @selector(restoreBackup:)) return _filePath != nil;
@@ -4904,12 +4955,12 @@ static NSWindow* sAboutWindow = nil;
         b.state = ((NSInteger)i == _cur) ? NSControlStateValueOn : NSControlStateValueOff;
         b.font = ((NSInteger)i == _cur) ? [NSFont boldSystemFontOfSize:[NSFont systemFontSize]] : font;
         if ((NSInteger)i == _cur) {
-            b.bezelColor = scHex(0xF2A65A);
+            b.bezelColor = SC_ACCENT;
             NSMutableParagraphStyle* tps = [NSMutableParagraphStyle new];
             tps.alignment = NSTextAlignmentCenter;
             tps.lineBreakMode = NSLineBreakByTruncatingTail;
             b.attributedTitle = [[NSAttributedString alloc] initWithString:t attributes:@{
-                NSFontAttributeName: b.font, NSForegroundColorAttributeName: scHex(0x1C1D21), NSParagraphStyleAttributeName: tps }];
+                NSFontAttributeName: b.font, NSForegroundColorAttributeName: [NSColor whiteColor], NSParagraphStyleAttributeName: tps }];
         }
         b.tag = (NSInteger)i;
         b.target = self;
@@ -4923,7 +4974,7 @@ static NSWindow* sAboutWindow = nil;
             xb.font = [NSFont systemFontOfSize:9];
             xb.attributedTitle = [[NSAttributedString alloc] initWithString:@"\u2715" attributes:@{
                 NSFontAttributeName: xb.font,
-                NSForegroundColorAttributeName: ((NSInteger)i == _cur) ? scHex(0x1C1D21) : [NSColor secondaryLabelColor] }];
+                NSForegroundColorAttributeName: ((NSInteger)i == _cur) ? [NSColor whiteColor] : [NSColor secondaryLabelColor] }];
             xb.tag = (NSInteger)i;
             xb.target = self;
             xb.action = @selector(closeTab:);
@@ -6055,7 +6106,7 @@ static NSWindow* sAboutWindow = nil;
     _learnPanel.title = [NSString stringWithFormat:@"LEARN - %@%@", mapTypeTitles()[(NSUInteger)MAX((NSInteger)0, [self currentMapTypeIndex])], _learnShift ? @"  (shift)" : @""];
     if (_learnArmed) {
         _learnBanner.stringValue = [NSString stringWithFormat:@"Waiting: move the control for %@ in the plugin window.", _learnArmed];
-        _learnBanner.textColor = scHex(0xF2A65A);
+        _learnBanner.textColor = SC_WARN;
     } else {
         _learnBanner.stringValue = _learnShift ? @"Shift is on: the same places, now the shift functions. Click one, then move the matching control in the plugin window."
                                                : @"Click a control below, then move the matching control in the plugin window. Shift = the shift functions.";
@@ -6456,7 +6507,7 @@ static NSWindow* sAboutWindow = nil;
     [self noteChange];
 }
 
-// Reads the plugin's own default values (for the orange values). A plugin that is not installed gives no colours.
+// Reads the plugin's own default values (for the blue values). A plugin that is not installed gives no colours.
 - (void)refreshDefaults {
     _defPid.clear(); _defId.clear(); _defPluginId.clear();
     if (_entries.empty()) return;
@@ -6493,7 +6544,7 @@ static NSWindow* sAboutWindow = nil;
 - (void)tableView:(NSTableView*)tv willDisplayCell:(id)cell forTableColumn:(NSTableColumn*)col row:(NSInteger)row {
     if (tv != _meterTable) {
         if ([col.identifier isEqualToString:@"value"] && [cell isKindOfClass:[NSTextFieldCell class]])
-            ((NSTextFieldCell*)cell).textColor = [self valueDiffersFromDefaultAtRow:row] ? scHex(0xF2A65A) : [NSColor controlTextColor];
+            ((NSTextFieldCell*)cell).textColor = [self valueDiffersFromDefaultAtRow:row] ? SC_ACCENT : [NSColor controlTextColor];
         if ([col.identifier isEqualToString:@"displayName"] && [cell isKindOfClass:[NSTextFieldCell class]]) {
             NSTextFieldCell* tc = (NSTextFieldCell*)cell;
             BOOL longName = NO;
@@ -7596,6 +7647,16 @@ int main(int argc, const char* argv[]) {
         miGui.target = d;
         NSMenuItem* miHelp = [viewMenu addItemWithTitle:@"Show/Hide Help Line" action:@selector(menuHelpToggle:) keyEquivalent:@"/"];
         miHelp.target = d;
+        [viewMenu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem* miAppearance = [viewMenu addItemWithTitle:@"Appearance" action:nil keyEquivalent:@""];
+        NSMenu* appearanceMenu = [[NSMenu alloc] initWithTitle:@"Appearance"];
+        NSArray<NSString*>* appearanceTitles = @[@"Automatic", @"Dark", @"Light"];
+        for (NSInteger ai = 0; ai < 3; ++ai) {
+            NSMenuItem* mi = [appearanceMenu addItemWithTitle:appearanceTitles[(NSUInteger)ai] action:@selector(setAppearanceMode:) keyEquivalent:@""];
+            mi.tag = ai;
+            mi.target = d;
+        }
+        miAppearance.submenu = appearanceMenu;
         viewItem.submenu = viewMenu;
 
         // Window menu
