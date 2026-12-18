@@ -19,7 +19,7 @@ codesign --verify --deep --strict "$STAGE/SCmapper/SCmapper.app"
 cp "$HERE/LICENSE" "$HERE/THIRD_PARTY_NOTICES.txt" "$HERE/RELEASE_NOTES.txt" "$STAGE/SCmapper/"
 cat > "$STAGE/SCmapper/READ ME FIRST.txt" <<TXT
 SCmapper $VER - maps for Softube Console 1, made from VST3 plugins
-SCmapper is not made by or affiliated with Softube.
+SCmapper is not made by or affiliated with Softube, Steinberg or Apple.
 
 Needs a Mac with Apple Silicon (M1 or newer) and macOS 11 or later.
 
@@ -31,6 +31,9 @@ Needs a Mac with Apple Silicon (M1 or newer) and macOS 11 or later.
 3. Open the guide from the Help menu in the app.
 
 Maps are saved in ~/Library/Application Support/Softube/SCMaps. Nothing else is added there.
+
+Softube and Console 1 are trademarks of Softube AB. VST is a registered trademark of Steinberg Media Technologies GmbH.
+Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
 
 SCmapper is free software under the MIT License (see LICENSE and THIRD_PARTY_NOTICES.txt).
 TXT

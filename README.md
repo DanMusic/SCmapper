@@ -3,7 +3,7 @@
 A macOS app that makes map files for the Softube Console 1 from VST3 plugins: load a plugin, give its parameters
 a Console 1 control (by hand or with LEARN), set the start values and save.
 
-SCmapper is not made by or affiliated with Softube. Maps are plain JSON (`{ "maps": [ ... ] }`) named
+SCmapper is not made by or affiliated with Softube, Steinberg or Apple. Maps are plain JSON (`{ "maps": [ ... ] }`) named
 `VST3SCMap_<pluginName>_Alt.json` and are read by Console 1 from `~/Library/Application Support/Softube/SCMaps`.
 Nothing else is ever added to that folder, and the JSON format is not extended.
 Softube's own `SCMap_...` files can be opened and edited, but the plugin GUI, LEARN, Complete and Reset need a VST3.
@@ -32,7 +32,6 @@ builds, puts a copy in `/Applications` and opens the app. `./package.sh` then ma
 - `docs/SCmapper Guide.html`: the user guide, bundled in the app
 - `AppIcon.icns`, `icon/makeicon.m`: the icon and the script that made it
 - `VERSION`, `BUILD`: version number and an automatic build counter
-- `patches/`: the small scripts that made each change during development (can be ignored)
 
 ## License
 
@@ -41,4 +40,4 @@ It uses the Steinberg VST 3 SDK, which is also MIT licensed (see `THIRD_PARTY_NO
 
 Softube and Console 1 are trademarks of Softube AB. VST is a registered trademark of Steinberg Media Technologies GmbH.
 Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
-These names are used only to say what SCmapper works with.
+Other product names are trademarks of their respective owners. These names are used only to say what SCmapper works with.

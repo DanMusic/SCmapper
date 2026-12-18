@@ -7,8 +7,17 @@ SCmapper release notes
   standard VST3 folders, so a map for a plugin anywhere else could never be loaded. Plugins are chosen from the list.
 - New look: the same palette as C1 MIDI and Plugin Scanner, with a macOS-blue accent (orange is now only for warnings).
   View > Appearance lets you choose Automatic (follows macOS), Dark or Light. The app is no longer always dark.
-- New window frame: a toolbar on top (page name, status line, Open plugin GUI, LEARN, undo, redo, Save) and a sidebar
+- New window frame: a toolbar on top (page name, help and status line, Open plugin GUI, undo, redo, Save) and a sidebar
   with Maps, Plugins, Settings and Guide. "Load plugin..." is now Plugins in the sidebar.
+- The whole window scales like a zoom: drag it to any size, or type a percentage in Settings > Window size (60 % up to
+  the screen). The size is remembered.
+- Controls | Parameters: the middle of the editor has a switch. Controls shows the Console 1 controls of the map's mapType
+  like the hardware: click a control and choose its parameter, or press Learn and move the control in the plugin.
+  Parameters is the table (id, name, value, displayName, mapsTo); value, displayName and mapsTo can be edited in it.
+  The separate LEARN window is gone.
+- The right-hand column has two cards: SELECTED (the parameter or control you chose) and MAP (mapName, last id, mapType,
+  displayName, displayNameShort, autoMakeup, collectionId, meters, and on/off switches for estimateDisplayCurves,
+  estimateGrMeter and FakeThreshold).
 - New Settings page (Cmd+,): Appearance, help hints, and shortcuts to the maps folder and the backups folder.
 - Opening a map is faster. The map is shown first; the plugin's default values (they colour changed values blue) are read
   right afterwards and remembered in ~/Library/Application Support/SCmapper/defaults, so a plugin is loaded for this only once,

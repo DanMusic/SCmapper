@@ -1,4 +1,11 @@
 SCmapper uses the following third-party software.
+SCmapper is not made by or affiliated with Softube, Steinberg or Apple.
+Softube and Console 1 are trademarks of Softube AB.
+VST is a registered trademark of Steinberg Media Technologies GmbH.
+Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
+Other product names are trademarks of their respective owners.
+
+========================================================================
 
 Steinberg VST 3 SDK (v3.8.1)
 https://github.com/steinbergmedia/vst3sdk
@@ -27,4 +34,4 @@ SOFTWARE.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
 
-Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
+(Built into the SCmapper program.)
