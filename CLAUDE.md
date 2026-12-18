@@ -68,6 +68,7 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 - Go through ALL help texts and make them more effective (shorter, clearer; what it does and what to do). Several are very long. Decide the field's width first.
 
 ## Important lessons
+- SELECTED card title (Dan, 18/12): Parameters view = one line "id N – name" (no type, no sub line); Controls view = only the control's mapsTo name (the parameter is chosen in the first field below). Window height: roughly the height of Dan's screenshot of 18/12 10:21 (cards fit with the meters list showing a few rows); decide it for good when the fixed window size is done (plan item 1).
 - Right cards (18/12): 13 pt text like the rest of the app; the MAP card has on/off switches (NSSwitch, as in Settings > Help) instead of check boxes for estimateDisplayCurves, estimateGrMeter and FakeThreshold; mapName is back as its first row. The meters list is the part that scrolls when the window is low.
 - Parameters table (Dan, 18/12): shows id, name, value, displayName, mapsTo; value, displayName and mapsTo are edited directly in the table again (click a cell; mapsTo is a pop-up; a value can be dragged), and also in the SELECTED card. The choose-only table of 17/12 was a mistake: direct editing makes making maps faster.
 - Redesign step 2 (17/12): toolbar + sidebar + Settings page coded (patches/apply_chrome47.py). The old editor is still laid out in

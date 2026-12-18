@@ -4108,12 +4108,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     }
     // ---- title and the line under it
     if (ctl) {
-        if (!ctlChosen) _selTitle.stringValue = _entries.empty() ? @"No map open" : @"Nothing selected";
-        else if (!has) _selTitle.stringValue = [_ctlSel stringByAppendingString:@" \u2013 not used"];
-        else {
-            NSString* nm = fake ? @"FakeThreshold" : ([NSString stringWithUTF8String:p->name.c_str()] ?: @"");
-            _selTitle.stringValue = [NSString stringWithFormat:@"%@ \u00B7 id %lld \u2013 %@", _ctlSel, fake ? fakeThresholdId(_entries[_cur]) : p->id, nm];
-        }
+        _selTitle.stringValue = ctlChosen ? _ctlSel : (_entries.empty() ? @"No map open" : @"Nothing selected");   // the parameter is chosen in the field below
     } else if (!has) {
         _selTitle.stringValue = _entries.empty() ? @"No map open" : @"Nothing selected";
     } else {
