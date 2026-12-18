@@ -3739,7 +3739,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _status.lineBreakMode = NSLineBreakByWordWrapping;
     _status.cell.truncatesLastVisibleLine = YES;
     _status.maximumNumberOfLines = 2;
-    _status.textColor = SC_TEXT;
+    _status.textColor = SC_SECOND;
     _status.font = [NSFont systemFontOfSize:13];
     _status.autoresizingMask = NSViewNotSizable;
     [_statusBox addSubview:_status];
