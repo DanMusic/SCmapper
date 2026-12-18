@@ -68,10 +68,10 @@ ring = Image.fromarray(np.clip(np.asarray(outer, np.int16) - np.asarray(inner, n
 edge_col = Image.new("RGBA", (S, S), (217, 217, 217, 255)); edge.paste(edge_col, (0, 0), ring)
 img = Image.alpha_composite(img, edge)
 
-# the seven equaliser bars, 12 segments each: same places and sizes as the old icon, now on white
+# the seven equaliser bars, 12 segments each: same places and sizes as the old icon, now on white with dark unlit segments
 lit = [4, 7, 10, 8, 11, 6, 9]
 GREEN, YELLOW, RED = (36, 190, 84), (250, 190, 20), (240, 70, 60)
-UNLIT = (0, 0, 0, 24)                                  # a faint grey on white
+UNLIT = (38, 38, 44, 255)                              # dark, like the symbol in the other two icons (Dan chose this, 18/12)
 BAR_W, GAP_X, SEG_H, GAP_Y, START_X, BASE_Y = 56, 28, 34, 7, 232, 270
 d = ImageDraw.Draw(img, "RGBA")
 for b in range(7):
