@@ -2645,7 +2645,7 @@ static NSImage* scSideIcon(NSString* kind) {
     const CGFloat f = self.bare ? 0.34 : 1.0;
     const CGFloat R = (key ? 13 : 26) * f, hr = (key ? 17 : 34) * f;
     const CGFloat cx = NSMidX(b), cy = self.bare ? NSMidY(b) : b.size.height - 35;
-    NSColor* white = scDyn(0xFFFFFF, 0x2A2B30);                      // "white" LED ring (dark in light mode)
+    NSColor* white = scDyn(0xA4A6B0, 0x5A5C66);                      // the LED ring of a knob with a parameter (soft, so the blue ring stays the main thing)
     NSColor* track = off ? scDyn(0x2A2B30, 0xDEDEE3) : scDyn(0x000000, 0xC4C4CA);
     const NSRect kr = NSMakeRect(cx - R, cy - R, 2 * R, 2 * R);
     if ((self.picked || waiting) && !self.yellow && !off) {          // the chosen control: a thin ring round it (a thicker one while Learn waits)
@@ -2710,14 +2710,14 @@ struct SCLearnSlot { const char* name; double col; double level; bool button; };
 static const SCLearnSlot kLearnSlots[] = {
     {"IN_Low_Cut", 0, 0, false}, {"IN_High_Cut", 1, 0, false},
     {"SHAPE_Sustain", 0, 1, false}, {"SHAPE_Punch", 0, 2, false}, {"SHAPE_Gate", 1, 1, false}, {"SHAPE_GateRelease", 1, 2, false},
-    {"SHAPE_HardGate", 0.5, 3.5, true},
+    {"SHAPE_HardGate", 0.5, 3.3, true},
     {"OUT_Drive", 2, 0, false}, {"OUT_Drive_Character", 3, 0, false},
     {"COMP_Attack", 2, 1, false}, {"COMP_Release", 2, 2, false}, {"COMP_Ratio", 3, 1, false}, {"COMP_Threshold", 3, 2, false},
     {"EQ_LF_Q", 0, 0, false}, {"EQ_LF_Freq", 0, 1, false}, {"EQ_LF_Gain", 0, 2, false},
     {"EQ_LMF_Q", 1, 0, false}, {"EQ_LMF_Freq", 1, 1, false}, {"EQ_LMF_Gain", 1, 2, false},
     {"EQ_HMF_Q", 2, 0, false}, {"EQ_HMF_Freq", 2, 1, false}, {"EQ_HMF_Gain", 2, 2, false},
     {"EQ_HF_Q", 3, 0, false}, {"EQ_HF_Freq", 3, 1, false}, {"EQ_HF_Gain", 3, 2, false},
-    {"EQ_LF_Type", 0.5, 3.5, true}, {"EQ_HF_Type", 2.5, 3.5, true}
+    {"EQ_LF_Type", 0.5, 3.3, true}, {"EQ_HF_Type", 2.5, 3.3, true}
 };
 
 static bool scEndsWith(const std::string& s, const char* suf) {
@@ -4097,7 +4097,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     [_helpTexts setObject:(ctl ? @"Parameter: the plugin parameter that this Console 1 control moves. Choose one, or press Learn and move the control in the plugin window. Each parameter can only have one control."
                                : [self helpForColumnId:@"mapsTo"]) forKey:_selControls[0]];
     _learnPill.hidden = !ctl;
-    _learnPill.enabled = ctl && !_entries.empty();
+    _learnPill.enabled = ctl && !_entries.empty() && !mapsToItems([self currentMapTypeIndex]).empty();
     _learnPill.state = _learnOn ? NSControlStateValueOn : NSControlStateValueOff;
     _learnPill.bezelColor = _learnOn ? SC_ACCENT : nil;
     ((NSTextField*)_selLabels[0]).stringValue = ctl ? @"Parameter" : @"mapsTo";
@@ -6343,7 +6343,7 @@ static NSWindow* sAboutWindow = nil;
     [_table reloadData];
     if (!_entries.empty() && !_entries[_cur].params.empty()) [_table scrollRowToVisible:0];
     if (_viewMode == 1) {                                        // the Controls page follows the map that is shown
-        if (_entries.empty() || [self currentMapTypeIndex] < 0 || mapsToItems([self currentMapTypeIndex]).empty()) [self setViewMode:0];
+        if (_entries.empty()) [self setViewMode:0];
         else [self buildControlsPage];
     }
     [self refreshSelCard];
@@ -6909,8 +6909,8 @@ static NSWindow* sAboutWindow = nil;
 - (void)viewModeChanged:(NSSegmentedControl*)sw { [self setViewMode:(sw.selectedSegment == 0) ? 1 : 0]; }
 
 - (void)setViewMode:(NSInteger)m {
-    if (m == 1 && (_entries.empty() || [self currentMapTypeIndex] < 0 || mapsToItems([self currentMapTypeIndex]).empty())) {
-        [self setStatusText:_entries.empty() ? @"Open a map first." : @"This mapType has no Console 1 controls to show (a Pre map has no mapsTo choices)."];
+    if (m == 1 && _entries.empty()) {
+        [self setStatusText:@"Open a map first."];
         m = 0;
     }
     if (m == 0 && _learnOn) [self setLearnOn:NO];
@@ -6935,6 +6935,11 @@ static NSWindow* sAboutWindow = nil;
 - (void)setLearnOn:(BOOL)on {
     if (on) {
         if (_entries.empty() || [self refuseSoftubeFile]) { _learnPill.state = NSControlStateValueOff; return; }
+        if (mapsToItems([self currentMapTypeIndex]).empty()) {
+            _learnPill.state = NSControlStateValueOff;
+            [self setStatusText:@"This mapType has no Console 1 controls to learn (a Pre map has no mapsTo choices)."];
+            return;
+        }
         if (_viewMode != 1) [self setViewMode:1];
         if (_viewMode != 1) { _learnPill.state = NSControlStateValueOff; return; }
         if (!_guiWindow) { [self showPluginGui:nil]; if (!_guiWindow) { _learnPill.state = NSControlStateValueOff; return; } }
@@ -6975,8 +6980,8 @@ static NSWindow* sAboutWindow = nil;
     for (NSView* v in [_ctlPage.subviews copy]) [v removeFromSuperview];
     _ctlGrid = nil; _ctlLegend = nil; _ctlMsg = nil; _learnButtons = nil; _learnShiftBtn = nil;
     const NSInteger type = [self currentMapTypeIndex];
-    if (_entries.empty() || type < 0 || mapsToItems(type).empty()) {
-        _ctlMsg = [NSTextField labelWithString:_entries.empty() ? @"No map open." : @"This mapType has no Console 1 controls to show."];
+    if (_entries.empty()) {                                       // (a Pre map has no mapsTo choices: the grid is shown, with nothing to choose)
+        _ctlMsg = [NSTextField labelWithString:@"No map open."];
         _ctlMsg.font = [NSFont systemFontOfSize:14];
         _ctlMsg.textColor = SC_SECOND;
         [_ctlPage addSubview:_ctlMsg];
@@ -7011,7 +7016,7 @@ static NSWindow* sAboutWindow = nil;
     };
 
     const CGFloat padX = 18, cellW = 130, mainH = 86, pitch = 130, headH = 12, footH = 6;   // pitch = cellW: rows as far apart as columns
-    const double lastLevel = 3.5 + (extra > 0 ? 1 + floor((extra - 1) / 4.0) : 0);
+    const double lastLevel = extra > 0 ? 4.5 + floor((extra - 1) / 4.0) : 3.3;
     const CGFloat pw = padX * 2 + 4 * cellW;
     const CGFloat ph = headH + (CGFloat)lastLevel * pitch + mainH + footH;
     _ctlLW = pw; _ctlLH = ph;
@@ -7061,7 +7066,7 @@ static NSWindow* sAboutWindow = nil;
         addKnob(pl.name, pl.shift, @"", pl.button, x, yTop - mainH);
     }
     {   // the Shift button of the hardware: press it first, then the controls are the shift functions
-        SCKnobView* sb = [[SCKnobView alloc] initWithFrame:NSMakeRect(padX + 1.5 * cellW, ph - headH - 3.5 * pitch - mainH, cellW, mainH)];
+        SCKnobView* sb = [[SCKnobView alloc] initWithFrame:NSMakeRect(padX + 1.5 * cellW, ph - headH - 3.3 * pitch - mainH, cellW, mainH)];
         sb.name = @"__shift";
         sb.title = @"Shift";
         sb.yellow = YES;
@@ -7074,7 +7079,7 @@ static NSWindow* sAboutWindow = nil;
     {   // the legend: what the looks of a control mean
         struct LegItem { int kind; NSString* text; };
         const LegItem items[] = { {0, @"Not assigned"}, {1, @"Has a parameter"}, {2, @"Chosen"}, {3, @"Learn is waiting"},
-                                  {4, @"Has a Shift function"}, {5, @"Shift key"} };
+                                  {4, @"Shift function assigned"}, {5, @"Shift key"} };
         NSView* lg = [[NSView alloc] initWithFrame:NSZeroRect];
         CGFloat x = 0;
         NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:11], NSForegroundColorAttributeName: SC_SECOND };
@@ -7138,7 +7143,7 @@ static NSWindow* sAboutWindow = nil;
 // The mapType changed (another map tab): the page shows the controls of the new type
 - (void)rebuildLearnPanelIfOpen {
     if (_viewMode != 1) return;
-    if (!_entries.empty() && [self currentMapTypeIndex] >= 0 && !mapsToItems([self currentMapTypeIndex]).empty()) [self buildControlsPage];
+    if (!_entries.empty()) [self buildControlsPage];
     else [self setViewMode:0];
     [self refreshSelCard];
 }
@@ -7148,7 +7153,12 @@ static NSWindow* sAboutWindow = nil;
     for (SCKnobView* k in _learnButtons) {
         NSString* act = _learnShift ? k.shiftName : k.name;               // with Shift on, the same place is the shift function
         k.shiftMode = _learnShift;
-        k.shiftDot = (!_learnShift && k.shiftName.length > 0);
+        BOOL shiftUsed = NO;                                              // the orange dot: only when the Shift function of this place has a parameter
+        if (!_learnShift && k.shiftName.length) {
+            const std::string sn = toStd(k.shiftName);
+            for (const Param* q : allParams(_entries[_cur])) if (q->mapsTo == sn) { shiftUsed = YES; break; }
+        }
+        k.shiftDot = shiftUsed;
         if (!act.length) { k.idText = @""; k.title = @""; k.toolTip = nil; k.state = 3; k.picked = NO; continue; }   // nothing on this place in shift mode
         const std::string nm = toStd(act);
         long long usedId = -1;
