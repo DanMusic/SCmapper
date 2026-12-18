@@ -35,7 +35,7 @@ SCmapper release notes
   opens the folder in Finder, and can move all of them to the Trash.
 - Settings > Backup of all maps (and File > Back Up All Maps... / Restore Maps from Zip...): a zip on the Desktop with a copy of
   every map, and a way to put the maps back. Only valid map files are put back, and a map that is replaced is saved in Backups first.
-- New app icon: a white tile with a soft slanted sheen, like the other two apps from the same maker, with the same equaliser bars.
+- New app icon: a white tile with a soft slanted sheen, like the other two apps from the same maker, with five big equaliser bars.
 - SCmapper now says macOS 26 (Tahoe) or later, which is what it has been built and tested on. It said macOS 11 before, but that was only a
   build setting that was never tried on an older Mac.
 - About has a Licences button: the licence and the third-party notices are now inside the app, not only in the zip.

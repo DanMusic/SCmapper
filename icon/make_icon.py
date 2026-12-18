@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SCmapper app icon: a white tile with the faint slanted sheen (same as C1 MIDI and Plugin Scanner) and the seven equaliser bars.
+# SCmapper app icon: a white tile with the faint slanted sheen (same as C1 MIDI and Plugin Scanner) and five equaliser bars.
 # Draws icon_1024.png. Needs Pillow and numpy (any Python 3). Use: python3 make_icon.py icon_1024.png
 # Then make_icns.sh turns the PNG into ../AppIcon.icns with the tools that come with macOS (sips, iconutil).
 import sys, math
@@ -68,20 +68,20 @@ ring = Image.fromarray(np.clip(np.asarray(outer, np.int16) - np.asarray(inner, n
 edge_col = Image.new("RGBA", (S, S), (217, 217, 217, 255)); edge.paste(edge_col, (0, 0), ring)
 img = Image.alpha_composite(img, edge)
 
-# the seven equaliser bars, 12 segments each: same places and sizes as the old icon, now on white with dark unlit segments
-lit = [4, 7, 10, 8, 11, 6, 9]
-GREEN, YELLOW, RED = (36, 190, 84), (250, 190, 20), (240, 70, 60)
-UNLIT = (38, 38, 44, 255)                              # dark, like the symbol in the other two icons (Dan chose this, 18/12)
-BAR_W, GAP_X, SEG_H, GAP_Y, START_X, BASE_Y = 56, 28, 34, 7, 232, 270
+# the equaliser bars: 5 bars of 8 segments, big and with air around them (Dan chose this design, 18/12: variant 3 of five)
+lit = [3, 6, 8, 5, 7]
+GREEN, YELLOW, RED = (52, 199, 89), (255, 204, 0), (255, 69, 58)    # Apple's system LED colours
+UNLIT = (205, 209, 216, 255)                           # a light grey that is still seen on the white tile
+BAR_W, GAP_X, SEG_H, GAP_Y, START_X, BASE_Y = 92, 34, 52, 12, 214, 262     # 5 bars and 8 segments, centred on the tile
 d = ImageDraw.Draw(img, "RGBA")
-for b in range(7):
-    for j in range(12):
+for b in range(5):
+    for j in range(8):
         if j < lit[b]:
-            col = GREEN if j < 8 else (YELLOW if j < 10 else RED); col = col + (255,)
+            col = GREEN if j < 5 else (YELLOW if j < 7 else RED); col = col + (255,)
         else:
             col = UNLIT
         x = START_X + b * (BAR_W + GAP_X); y = BASE_Y + j * (SEG_H + GAP_Y)
-        d.rounded_rectangle([sc(x), sc(flip(y + SEG_H)), sc(x + BAR_W) - 1, sc(flip(y)) - 1], radius=sc(9), fill=col)
+        d.rounded_rectangle([sc(x), sc(flip(y + SEG_H)), sc(x + BAR_W) - 1, sc(flip(y)) - 1], radius=sc(16), fill=col)
 
 img = img.resize((N, N), Image.LANCZOS)
 img.save(sys.argv[1])
