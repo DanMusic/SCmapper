@@ -68,17 +68,6 @@ static Param makeFakeParam() {
     return f;
 }
 
-// Parameter types as read from the plugin (paramId -> text). Only shown, never saved. Empty when a .json was opened.
-static std::map<unsigned long long, std::string> gParamType;
-static std::string paramTypeText(int32_t stepCount, int32_t flags) {
-    if (flags & (1 << 16)) return "Bypass (Toggle)";   // kIsBypass
-    if (flags & (1 << 15)) return "Program change";   // kIsProgramChange
-    if (flags & (1 << 3)) return "List (" + std::to_string(stepCount + 1) + " items)";   // kIsList
-    if (stepCount <= 0) return "Float";
-    if (stepCount == 1) return "Toggle";
-    return "Discrete (" + std::to_string(stepCount + 1) + " values)";
-}
-
 struct Entry {
     std::string mapName = "DefaultEQ";
     std::string mapType = "SSX_TYPE_CONSOLE1_EQUALIZER";
@@ -1426,7 +1415,7 @@ static bool buildEntry(const VST3::Hosting::PluginFactory& factory,
         ctrlCP->connect(compCP);
     }
 
-    struct P { int32 index; ParamID pid; std::string name; double value; bool readOnly; std::string type; };
+    struct P { int32 index; ParamID pid; std::string name; double value; bool readOnly; };
     std::vector<P> params;
     int32 count = controller->getParameterCount();
     for (int32 i = 0; i < count; ++i) {
@@ -1438,7 +1427,6 @@ static bool buildEntry(const VST3::Hosting::PluginFactory& factory,
         p.name = utf8(pi.title);
         p.value = controller->getParamNormalized(pi.id);
         p.readOnly = (pi.flags & ParameterInfo::kIsReadOnly) != 0;
-        p.type = paramTypeText(pi.stepCount, pi.flags);
         params.push_back(p);
     }
 
@@ -1468,8 +1456,6 @@ static bool buildEntry(const VST3::Hosting::PluginFactory& factory,
     if (entry.vendor.empty()) entry.vendor = factory.info().vendor();
     entry.collectionId = collectionForVendor(entry.vendor);
 
-    gParamType.clear();
-    for (auto& p : params) gParamType[(unsigned long long)p.pid] = p.type;
     long long running = 0;
     for (auto& p : params) {
         if (kExcludeMetersFromParameters && p.readOnly) continue;
@@ -3435,14 +3421,6 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     cGuiQ.editable = YES;
     [(NSCell*)cGuiQ.dataCell setEditable:YES];
 
-    NSTableColumn* cPType = [[NSTableColumn alloc] initWithIdentifier:@"paramType"];
-    cPType.title = @"Parameter Type";
-    cPType.width = 130;
-    cPType.minWidth = 90;
-    cPType.resizingMask = NSTableColumnUserResizingMask;
-    cPType.editable = NO;
-    [(NSCell*)cPType.dataCell setEditable:NO];
-
     NSTableColumn* cMin = [[NSTableColumn alloc] initWithIdentifier:@"minValue"];
     cMin.title = @"minValue";
     cMin.width = 80;
@@ -3487,10 +3465,9 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [_table addTableColumn:cMax];
     [_table addTableColumn:cKnob];
     [_table addTableColumn:cGuiQ];
-    [_table addTableColumn:cPType];
     [_table addTableColumn:cSet];
     cMin.hidden = YES; cMax.hidden = YES; cKnob.hidden = YES;      // the table shows id, name, value, displayName and mapsTo;
-    cSet.hidden = YES; cGuiQ.hidden = YES; cPType.hidden = YES;    // the rest is only in the SELECTED card
+    cSet.hidden = YES; cGuiQ.hidden = YES;                         // the rest is only in the SELECTED card
     _table.dataSource = self;
     _table.delegate = self;
     _table.target = self;
@@ -3657,7 +3634,6 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         @"maxValue": @"Optional, 0 to 1. With minValue it sets the range the value is placed in (value 0.5 with maxValue 0.4 becomes 0.2). To flip the direction, fill in both with minValue above maxValue.",
         @"knobMode": @"Optional: how Console 1's knob acts on this parameter (BIPOLAR, REVERSED, SINGLE, SPREAD or SPREAD_REVERSED). Empty = the line is left out.",
         @"guiQuantization": @"Optional whole number from 2 to 15, for stepped parameters (the number of positions). Empty = the line is left out.",
-        @"paramType": @"What kind of parameter the plugin says it is (Float, Toggle, Discrete, List ...). Read from the plugin only, never saved. With an opened .json it appears when you open the plugin GUI.",
         @"setValueForDisplay": @"setValueForDisplay: the value (0.0 to 1.0) Console 1 uses when it builds its display. Pick 0.0, 1.0 or \"Enter own value...\". On compressors set External S/C to 0.0. Empty = left out.",
         @"mCheck": @"Tick the meter that should be used as the map's meter reduction (adds mapsTo). Only one meter per map can be ticked.",
         @"mId": @"Number of the meter in this map.",
@@ -8327,12 +8303,6 @@ static NSWindow* sAboutWindow = nil;
         NSString* s = [NSString stringWithUTF8String:p.displayName.c_str()];
         return s ? s : @"";
     }
-    if ([ident isEqualToString:@"paramType"]) {
-        if (isFakeRow(_entries[_cur], row)) return @"";
-        auto it = gParamType.find(p.paramId);
-        NSString* t = it == gParamType.end() ? nil : [NSString stringWithUTF8String:it->second.c_str()];
-        return t ? t : @"";
-    }
     if ([ident isEqualToString:@"minValue"]) return p.hasMin ? [NSString stringWithUTF8String:num(p.minValue).c_str()] : @"";
     if ([ident isEqualToString:@"maxValue"]) return p.hasMax ? [NSString stringWithUTF8String:num(p.maxValue).c_str()] : @"";
     if ([ident isEqualToString:@"guiQuantization"]) return p.guiQuantization > 0 ? [NSString stringWithFormat:@"%d", p.guiQuantization] : @"";
@@ -8844,7 +8814,6 @@ static NSWindow* sAboutWindow = nil;
             _pluginPath = nil;
             _guiLocatedId = nil;
             _extParams.clear();
-            gParamType.clear();
             _hasPluginDefaults = NO;
             _hasClip = NO;
             _filePath = path;
