@@ -3277,7 +3277,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     paramTable.dragTarget = self;
     _table = paramTable;
     _table.usesAlternatingRowBackgroundColors = YES;
-    _table.columnAutoresizingStyle = NSTableViewUniformColumnAutoresizingStyle;
+    _table.columnAutoresizingStyle = NSTableViewNoColumnAutoresizing;      // fixed columns (the zoom will scale the whole window later)
     _table.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
     _table.focusRingType = NSFocusRingTypeNone;
     scroll.focusRingType = NSFocusRingTypeNone;
@@ -3294,8 +3294,9 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSTableColumn* cName = [[NSTableColumn alloc] initWithIdentifier:@"name"];
     cName.title = @"name";
     cName.width = 286;
-    cName.minWidth = 100;
-    cName.resizingMask = NSTableColumnAutoresizingMask;            // the only column that follows the width of the box
+    cName.minWidth = 286;
+    cName.maxWidth = 286;
+    cName.resizingMask = (NSTableColumnResizingOptions)0;
     cName.editable = NO;
     [(NSCell*)cName.dataCell setEditable:NO];
 
