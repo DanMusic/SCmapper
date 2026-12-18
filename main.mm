@@ -4474,11 +4474,11 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     NSButton* b1 = [NSButton buttonWithTitle:@"Show in Finder" target:self action:@selector(showMapsFolder:)];
     b1.frame = NSMakeRect(x + w - 16 - 112, y + 8, 112, 30);
     [pg addSubview:b1];
-    NSButton* b2 = [NSButton buttonWithTitle:@"Show in Finder" target:self action:@selector(showBackupsFolder:)];
+    NSButton* b2 = [NSButton buttonWithTitle:@"Manage..." target:self action:@selector(manageMapBackups:)];
     b2.frame = NSMakeRect(x + w - 16 - 112, y + 54, 112, 30);
     [pg addSubview:b2];
     [_helpTexts setObject:@"Open the SCMaps folder in Finder. There you can copy the maps for your own backup, or delete one. Console 1 reads every .json file in that folder, so do not put other files there." forKey:b1];
-    [_helpTexts setObject:@"Open the folder with the older versions of the maps you have saved over. File > Restore from Backup... brings one back." forKey:b2];
+    [_helpTexts setObject:@"See the older versions kept when you save over a map, show them in Finder or move them all to the Trash. File > Restore from Backup... brings one back into the editor." forKey:b2];
     {   // second column: the check tools, the same as File > Check ... (Check Folder, Check One File, Manage Check Backups)
         const CGFloat x2 = x + w + 28, w2 = MIN(w, pg.bounds.size.width - x2 - 28);
         CGFloat y2 = 94;
@@ -4569,11 +4569,80 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _helpBtn.state = sw.state;
     [self helpToggled:nil];
 }
-- (void)showBackupsFolder:(id)sender {
-    NSString* dir = [scSupportDir() stringByAppendingPathComponent:@"Backups"];
-    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
-    [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:dir isDirectory:YES]];
-    [self setStatusText:@"The backups folder is open in Finder."];
+// Settings > Backups of maps you changed, File > Manage Map Backups...: the older versions that are kept when a map is saved over
+// (~/Library/Application Support/SCmapper/Backups/<file name>/<time>.json) can be looked at or moved to the Trash here.
+- (void)manageMapBackups:(id)sender {
+    NSFileManager* fm = [NSFileManager defaultManager];
+    NSString* root = [scSupportDir() stringByAppendingPathComponent:@"Backups"];
+    NSDateFormatter* parse = scBackupStamp();
+    NSDateFormatter* show = scShownStamp();
+    NSMutableArray<NSDictionary*>* maps = [NSMutableArray array];        // {name, n, stamp (the newest backup's time as yyyyMMdd-HHmmss)}
+    NSUInteger totalFiles = 0;
+    unsigned long long totalBytes = 0;
+    for (NSString* name in [fm contentsOfDirectoryAtPath:root error:nil]) {
+        if ([name hasPrefix:@"."]) continue;
+        NSString* dp = [root stringByAppendingPathComponent:name];
+        NSUInteger n = 0;
+        NSString* newest = nil;
+        for (NSString* f in [fm contentsOfDirectoryAtPath:dp error:nil]) {
+            if (![f.pathExtension isEqualToString:@"json"]) continue;
+            NSDictionary* at = [fm attributesOfItemAtPath:[dp stringByAppendingPathComponent:f] error:nil];
+            ++n;
+            totalBytes += at.fileSize;
+            NSString* st = [f stringByDeletingPathExtension];
+            if (!newest || [st compare:newest] == NSOrderedDescending) newest = st;
+        }
+        if (n == 0) continue;
+        totalFiles += n;
+        [maps addObject:@{ @"name": name, @"n": @(n), @"stamp": newest }];
+    }
+    NSAlert* a = [NSAlert new];
+    if (totalFiles == 0) {
+        a.messageText = @"No backups of maps";
+        a.informativeText = @"When you save over an existing map, the old version is kept first in\n~/Library/Application Support/SCmapper/Backups.\n\nThere is nothing there now.";
+        [a addButtonWithTitle:@"OK"];
+        [a runModal];
+        return;
+    }
+    [maps sortUsingComparator:^NSComparisonResult(NSDictionary* x, NSDictionary* y) { return [y[@"stamp"] compare:x[@"stamp"]]; }];     // newest first
+    NSMutableString* list = [NSMutableString string];
+    const NSUInteger shownLines = MIN(maps.count, (NSUInteger)8);
+    for (NSUInteger i = 0; i < shownLines; ++i) {
+        NSDictionary* m = maps[i];
+        NSDate* dt = [parse dateFromString:m[@"stamp"]];
+        const NSUInteger n = [m[@"n"] unsignedIntegerValue];
+        [list appendFormat:@"%@   -   %lu version%@, latest %@\n", m[@"name"], (unsigned long)n, n == 1 ? @"" : @"s", dt ? [show stringFromDate:dt] : m[@"stamp"]];
+    }
+    if (maps.count > shownLines) [list appendFormat:@"(%lu more maps not listed)\n", (unsigned long)(maps.count - shownLines)];
+    a.alertStyle = NSAlertStyleInformational;
+    a.messageText = @"Backups of maps";
+    a.informativeText = [NSString stringWithFormat:
+        @"%lu backup file%@ (%@) of %lu map%@. Every time you save over a map, the old version is kept here (the newest %ld of each map). "
+        @"File > Restore from Backup... brings one back into the editor.\n\n%@",
+        (unsigned long)totalFiles, totalFiles == 1 ? @"" : @"s",
+        [NSByteCountFormatter stringFromByteCount:(long long)totalBytes countStyle:NSByteCountFormatterCountStyleFile],
+        (unsigned long)maps.count, maps.count == 1 ? @"" : @"s", (long)kBackupKeep, list];
+    [a addButtonWithTitle:@"Show in Finder"];
+    [a addButtonWithTitle:@"Delete all backups..."];
+    [a addButtonWithTitle:@"Close"];
+    NSModalResponse r = [a runModal];
+    if (r == NSAlertFirstButtonReturn) {
+        [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:root isDirectory:YES]];
+        [self setStatusText:@"The backups folder is open in Finder."];
+    } else if (r == NSAlertSecondButtonReturn) {
+        NSAlert* c = [NSAlert new];
+        c.alertStyle = NSAlertStyleWarning;
+        c.messageText = [NSString stringWithFormat:@"Delete all %lu backup file%@?", (unsigned long)totalFiles, totalFiles == 1 ? @"" : @"s"];
+        c.informativeText = @"They are moved to the Trash. After that, older versions of your maps can no longer be restored in SCmapper (they are only in the Trash until you empty it).";
+        [c addButtonWithTitle:@"Move to Trash"];
+        [c addButtonWithTitle:@"Cancel"];
+        if ([c runModal] != NSAlertFirstButtonReturn) { [self setStatusText:@"The backups were kept."]; return; }
+        NSError* terr = nil;
+        BOOL ok = [fm trashItemAtURL:[NSURL fileURLWithPath:root] resultingItemURL:nil error:&terr];
+        if (!ok) ok = [fm removeItemAtPath:root error:&terr];
+        [self setStatusText:ok ? @"The backups of maps were moved to the Trash."
+                               : [NSString stringWithFormat:@"The backups could not be deleted (%@).", terr.localizedDescription]];
+    }
 }
 
 - (void)applicationDidBecomeActive:(NSNotification*)n { [self reloadPluginList]; }     // maps may have been added or removed
@@ -4885,7 +4954,6 @@ static NSWindow* sAboutWindow = nil;
          (unsigned long)commaTotal, commaTotal == 1 ? @"" : @"s", (unsigned long)commaFiles.count, commaFiles.count == 1 ? @"" : @"s",
          commaTotal == 1 ? @"it" : @"them"];
     if (nBad > 0) [report appendFormat:@"FILES WITH PROBLEMS\n\n%@", bad];
-    if (okList.count > 0) [report appendFormat:@"WITHOUT PROBLEMS\n%@\n", [okList componentsJoinedByString:@"\n"]];
     [report appendString:@"\nNothing has been changed in any file."];
 
     NSScrollView* sv = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 680, 380)];
@@ -4907,8 +4975,8 @@ static NSWindow* sAboutWindow = nil;
     NSAlert* res = [NSAlert new];
     res.alertStyle = nBad ? NSAlertStyleWarning : NSAlertStyleInformational;
     res.messageText = nBad ? @"Some .json files have problems" : @"No problems found";
-    res.informativeText = @"";
-    res.accessoryView = sv;
+    if (nBad) { res.informativeText = @""; res.accessoryView = sv; }
+    else res.informativeText = report;                       // only the summary: no list of good files
     NSInteger iFix = -1, iCommas = -1, iCopy = 1;
     if (nBad) {
         NSInteger nb = 0;
@@ -4918,7 +4986,6 @@ static NSWindow* sAboutWindow = nil;
         [res addButtonWithTitle:@"Close"];
     } else {
         [res addButtonWithTitle:@"Close"];
-        [res addButtonWithTitle:@"Copy list"];
     }
     [self setStatusText:[NSString stringWithFormat:@"Checked %lu .json files: %lu with problems.", (unsigned long)files.count, (unsigned long)nBad]];
     NSInteger pick = (NSInteger)[res runModal] - (NSInteger)NSAlertFirstButtonReturn;
@@ -8913,6 +8980,8 @@ int main(int argc, const char* argv[]) {
         miSaveAs.target = d;
         NSMenuItem* miRestore = [file addItemWithTitle:@"Restore from Backup\u2026" action:@selector(restoreBackup:) keyEquivalent:@""];
         miRestore.target = d;
+        NSMenuItem* miMapBk = [file addItemWithTitle:@"Manage Map Backups..." action:@selector(manageMapBackups:) keyEquivalent:@""];
+        miMapBk.target = d;
         NSMenuItem* miFolder = [file addItemWithTitle:@"Show Maps Folder in Finder" action:@selector(showMapsFolder:) keyEquivalent:@""];
         miFolder.target = d;
         [file addItem:[NSMenuItem separatorItem]];

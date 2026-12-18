@@ -18,6 +18,9 @@ SCmapper release notes
 - The Fix editor has one blue button (Save and check again); Complete from plugin... is a normal button.
 - Settings has a new group, Check map files, with buttons for Check Folder, Check One File and Manage Check Backups
   (they are also in the File menu).
+- Backups of maps: Settings > Your files > Manage... (and File > Manage Map Backups...) shows how many older versions are kept,
+  opens the folder in Finder, and can move all of them to the Trash.
+- The check report only names the files that have problems; the files that are fine are only counted.
 
 1.0.1 - 12 December 2026
 ----------------------------
