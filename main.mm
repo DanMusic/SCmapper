@@ -3886,6 +3886,25 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_window setContentSize:NSMakeSize(_zoomDesign.width * k0, _zoomDesign.height * k0)];
     [self applyZoom];
     _zoomReady = YES;
+    {   // a click outside the field that is being edited (and not on another control) ends the editing
+        __weak AppDelegate* wsf = self;
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown handler:^NSEvent*(NSEvent* ev) {
+            AppDelegate* d = wsf;
+            if (!d || ev.window != d->_window) return ev;
+            NSResponder* fr = d->_window.firstResponder;
+            if (![fr isKindOfClass:[NSTextView class]] || ![(NSTextView*)fr isFieldEditor]) return ev;
+            NSView* cv = d->_window.contentView;
+            NSView* hit = [cv hitTest:[cv.superview convertPoint:ev.locationInWindow fromView:nil]];
+            for (NSView* v = hit; v; v = v.superview) {
+                if (v == (NSView*)fr) return ev;                                   // inside the field that is being edited
+                if (![v isKindOfClass:[NSControl class]]) continue;
+                if ([v isKindOfClass:[NSTextField class]] && !((NSTextField*)v).isEditable && !((NSTextField*)v).isSelectable) continue;   // a label
+                return ev;                                                          // another control: it handles the click itself
+            }
+            [d->_window makeFirstResponder:nil];
+            return ev;
+        }];
+    }
     [self applyPage];
     [_window center];
 }
