@@ -1125,6 +1125,7 @@ static std::vector<std::string> checkJsonFile(NSString* path) {
             if (!firstP && p.id <= prevId) out.push_back(pw + "the id is not higher than the id before it");
             firstP = false;
             prevId = p.id;
+            if (p.id < 0 || p.id > kConsoleMaxId) out.push_back(pw + "the id must be from 0 to 999 (Console 1 reports an error for ids above 999)");
             if (!isSCFile && seenPid[p.paramId]++ == 1) out.push_back(pw + "paramId " + std::to_string(p.paramId) + " is used by more than one parameter");
             if (p.value < 0 || p.value > 1) out.push_back(pw + "value " + num(p.value) + " is outside 0-1");
             if ((p.hasMin && (p.minValue < 0 || p.minValue > 1)) || (p.hasMax && (p.maxValue < 0 || p.maxValue > 1)))
@@ -1144,6 +1145,8 @@ static std::vector<std::string> checkJsonFile(NSString* path) {
         if (e.fakeThreshold && !e.fake.mapsTo.empty() && ti >= 0 &&
             std::find(allowed.begin(), allowed.end(), e.fake.mapsTo) == allowed.end())
             out.push_back(mw + "FakeThreshold: mapsTo \"" + e.fake.mapsTo + "\" does not belong to this mapType");
+        if (e.fakeThreshold && fakeThresholdId(e) > kConsoleMaxId)
+            out.push_back(mw + "FakeThreshold would get the id " + std::to_string(fakeThresholdId(e)) + ", which is above 999 (lower \"last id\" or switch FakeThreshold off)");
 
         std::vector<Entry> one{e};
         std::string dup = duplicateMapsToText(one);
@@ -1154,10 +1157,14 @@ static std::vector<std::string> checkJsonFile(NSString* path) {
             if (nl > pos) out.push_back("The same mapsTo is used more than once - " + dup.substr(pos, nl - pos));
             pos = nl + 1;
         }
-        int ticked = 0;
-        for (const Meter& m : e.meters) if (m.useMapsTo) ++ticked;
-        if (ticked > 1) out.push_back(mw + "more than one meter has a mapsTo line (only one is allowed)");
+        int ticked = 0;                                       // meters with a mapsTo line: the one the app writes, or a line it kept as it was
+        for (const Meter& m : e.meters) {
+            bool hasLine = m.useMapsTo;
+            for (const Extra& x : m.extras) if (x.key == "mapsTo") hasLine = true;
+            if (hasLine) ++ticked;
+        }
         if (ticked > 0 && meterMapsToValue(e).empty()) out.push_back(mw + "a meter has a mapsTo line, but meters only work for mapType Comp and Shape");
+        else if (ticked > 1) out.push_back(mw + "more than one meter has a mapsTo line (only one is allowed)");
     }
     return out;
 }
@@ -5868,7 +5875,7 @@ static NSWindow* sAboutWindow = nil;
     [self setHelpText:_helpOn ? kHelpDefault : @""];
 
     void (^reg)(id, NSString*) = ^(id v, NSString* t) { if (v) [self->_helpTexts setObject:t forKey:v]; };
-    reg(_openJsonBtn, @"Open an existing .json mapping file to edit it. Nothing in the file changes until you save. Shortcut: Shift+Cmd+O.");
+    reg(_openJsonBtn, @"Open an existing .json mapping file to edit it. Nothing in the file changes until you save. Shortcut: Cmd+O.");
     reg(_filterField, @"Show only the table rows that match the text (id, name, displayName, mapsTo). Cmd+F jumps here, Esc clears it.");
     reg(_viewSwitch, @"Controls: the Console 1 controls of this map. Parameters: the table with all the plugin's parameters. Both show the same map.");
     reg(_learnPill, @"Learn: click a Console 1 control, then move the matching control in the plugin window (it opens for you) and that parameter gets it. Values are not changed. Option-click clears a control.");
@@ -9155,7 +9162,7 @@ int main(int argc, const char* argv[]) {
         NSMenuItem* fileItem = [NSMenuItem new];
         [bar addItem:fileItem];
         NSMenu* file = [[NSMenu alloc] initWithTitle:@"File"];
-        NSMenuItem* miOpenJson = [file addItemWithTitle:@"Open JSON\u2026" action:@selector(openJson:) keyEquivalent:@"O"];   // Shift+Cmd+O
+        NSMenuItem* miOpenJson = [file addItemWithTitle:@"Open JSON\u2026" action:@selector(openJson:) keyEquivalent:@"o"];   // Cmd+O
         miOpenJson.target = d;
         NSMenuItem* miScan = [file addItemWithTitle:@"Scan Installed Plugins\u2026" action:@selector(scanInstalled:) keyEquivalent:@""];
         miScan.target = d;
