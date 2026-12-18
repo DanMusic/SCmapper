@@ -2255,10 +2255,14 @@ static NSInteger scScanInstalled(void (^progress)(NSInteger i, NSInteger n, NSSt
 
 // The plugins from the last scan: [{name, vendor, version, cid, bundle}], A-Z by name. Empty before the first scan.
 static NSArray<NSDictionary*>* scInstalledPlugins() {
+    static NSArray<NSDictionary*>* cached = nil;           // kept until the scan file changes (the list is read-only for all callers)
+    static NSDate* cachedStamp = nil;
+    NSDate* md = [[[NSFileManager defaultManager] attributesOfItemAtPath:scInstalledFile() error:nil] fileModificationDate];
+    if (cached && ((md && [md isEqualToDate:cachedStamp]) || (!md && !cachedStamp))) return cached;
     NSData* d = [NSData dataWithContentsOfFile:scInstalledFile()];
     id root = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
     NSMutableArray* res = [NSMutableArray array];
-    if (![root isKindOfClass:[NSDictionary class]]) return res;
+    if (![root isKindOfClass:[NSDictionary class]]) { cached = res; cachedStamp = md; return res; }
     NSDictionary* bundles = root[@"bundles"];
     for (NSString* b in bundles) {
         for (NSDictionary* p in bundles[b][@"plugins"]) {
@@ -2269,6 +2273,7 @@ static NSArray<NSDictionary*>* scInstalledPlugins() {
         NSComparisonResult r = [a[@"name"] caseInsensitiveCompare:b[@"name"]];
         return r != NSOrderedSame ? r : [a[@"vendor"] caseInsensitiveCompare:b[@"vendor"]];
     }];
+    cached = res; cachedStamp = md;
     return res;
 }
 
@@ -2280,6 +2285,45 @@ static NSString* scNormId(NSString* s) {                      // a plugin id wit
         if (ch < 128 && isalnum((int)ch)) [o appendFormat:@"%c", toupper((int)ch)];
     }
     return o;
+}
+
+// ---------- The plugin's default values, remembered between launches ----------
+// Loading a plugin only to read its default values (the blue values) can take seconds. The numbers are therefore kept in
+// ~/Library/Application Support/SCmapper/defaults/<plugin id>.json (NOT in the Softube SCMaps folder) and used only while
+// the plugin file is unchanged (time and size of the bundle, its Info.plist and its executable).
+static NSString* scBundleStamp(NSString* b) {
+    NSFileManager* fm = [NSFileManager defaultManager];
+    if (![fm fileExistsAtPath:b]) return nil;
+    NSString* mac = [b stringByAppendingPathComponent:@"Contents/MacOS"];
+    NSMutableArray* items = [NSMutableArray arrayWithObjects:b, [b stringByAppendingPathComponent:@"Contents/Info.plist"], nil];
+    for (NSString* f in [fm contentsOfDirectoryAtPath:mac error:nil]) [items addObject:[mac stringByAppendingPathComponent:f]];
+    NSMutableString* st = [NSMutableString string];
+    for (NSString* it in items) {
+        NSDictionary* a = [fm attributesOfItemAtPath:it error:nil];
+        if (a) [st appendFormat:@"%.0f:%llu;", [a.fileModificationDate timeIntervalSince1970], (unsigned long long)a.fileSize];
+    }
+    return st;
+}
+static NSString* scDefaultsCacheFile(const std::string& pluginId, BOOL create) {
+    NSString* idn = scNormId([NSString stringWithUTF8String:pluginId.c_str()] ?: @"");     // letters and digits only: always a safe file name
+    if (!idn.length) return nil;
+    NSString* d = [scSupportDir() stringByAppendingPathComponent:@"defaults"];
+    if (create) [[NSFileManager defaultManager] createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
+    return [d stringByAppendingPathComponent:[idn stringByAppendingString:@".json"]];
+}
+static void scSaveDefaultsCache(const Entry& pe, NSString* modulePath) {
+    NSString* st = scBundleStamp(modulePath);
+    NSString* f = scDefaultsCacheFile(pe.pluginId, YES);
+    if (!st.length || !f) return;
+    NSMutableArray* vals = [NSMutableArray array];
+    for (const Param& pp : pe.params) {
+        if (!std::isfinite(pp.value)) continue;
+        [vals addObject:@[ @(pp.id), @(pp.paramId), @(pp.value) ]];
+    }
+    NSDictionary* o = @{ @"v": @1, @"pluginId": [NSString stringWithUTF8String:pe.pluginId.c_str()] ?: @"", @"path": modulePath, @"stamp": st, @"vals": vals };
+    if (![NSJSONSerialization isValidJSONObject:o]) return;
+    NSData* data = [NSJSONSerialization dataWithJSONObject:o options:0 error:nil];
+    [data writeToFile:f atomically:YES];
 }
 
 // What the maps in the SCMaps folder say about their plugin. The files are read as text (so a map with a small JSON error
@@ -2864,6 +2908,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     std::map<unsigned long long, double> _defPid;   // the plugin's default value per paramId (for the blue values)
     std::map<long long, double> _defId;             // ... and per id
     std::string _defPluginId;                       // the plugin these defaults belong to (empty = none known)
+    NSUInteger _defGen;                             // counts the maps opened: a late "read the defaults" for an older map is dropped
     Entry _clip;                   // "Copy map" clipboard
     BOOL _hasClip;
     std::vector<Snapshot> _history;   // undo/redo: [0] = as opened, every change adds one
@@ -7688,23 +7733,62 @@ static NSWindow* sAboutWindow = nil;
     [self noteChange];
 }
 
-// Reads the plugin's own default values (for the blue values). A plugin that is not installed gives no colours.
-- (void)refreshDefaults {
-    _defPid.clear(); _defId.clear(); _defPluginId.clear();
-    if (_entries.empty()) return;
-    Entry pe;
-    bool ok = false;
-    if (_hasPluginDefaults) { pe = _pluginDefaults; ok = true; }
-    else {
-        const Entry& e = _entries[0];
-        int idx = -1;
-        NSString* found = findPluginByName(e.pluginName, e.pluginId, idx);
-        std::string err;
-        if (found && idx >= 0 && loadPlugin(found, idx, pe, err)) ok = true;
-    }
-    if (!ok) return;
+// The plugin's own default values (for the blue values). A plugin that is not installed gives no colours.
+// Fast ways first: the values of a plugin that was just chosen from the list, or the remembered values (a small file per
+// plugin). Otherwise the plugin is loaded a moment later, after the map is on the screen, and the values are remembered.
+- (void)takeDefaultsFrom:(const Entry&)pe {
     for (const Param& pp : pe.params) { _defPid[pp.paramId] = pp.value; _defId[pp.id] = pp.value; }
     _defPluginId = pe.pluginId;
+}
+
+- (BOOL)loadDefaultsFromCacheForPluginId:(const std::string&)pid {
+    NSString* f = scDefaultsCacheFile(pid, NO);
+    NSData* d = f ? [NSData dataWithContentsOfFile:f] : nil;
+    id root = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+    if (![root isKindOfClass:[NSDictionary class]]) return NO;
+    NSDictionary* o = root;
+    NSString* path = o[@"path"]; NSString* stamp = o[@"stamp"]; NSArray* vals = o[@"vals"];
+    if ([o[@"v"] integerValue] != 1 || ![path isKindOfClass:[NSString class]] || ![stamp isKindOfClass:[NSString class]] || ![vals isKindOfClass:[NSArray class]]) return NO;
+    if (![o[@"pluginId"] isEqual:([NSString stringWithUTF8String:pid.c_str()] ?: @"")]) return NO;
+    NSString* now = scBundleStamp(path);
+    if (!now.length || ![now isEqualToString:stamp]) return NO;                       // the plugin was updated or removed
+    for (id item in vals) {
+        if (![item isKindOfClass:[NSArray class]] || [item count] != 3) continue;
+        NSArray* t = item;
+        _defId[[t[0] longLongValue]] = [t[2] doubleValue];
+        _defPid[[t[1] unsignedLongLongValue]] = [t[2] doubleValue];
+    }
+    if (_defPid.empty()) { _defId.clear(); return NO; }
+    _defPluginId = pid;
+    return YES;
+}
+
+- (void)refreshDefaults {
+    _defPid.clear(); _defId.clear(); _defPluginId.clear();
+    ++_defGen;
+    if (_entries.empty()) return;
+    if (_hasPluginDefaults) { [self takeDefaultsFrom:_pluginDefaults]; return; }
+    const Entry& e = _entries[0];
+    if (e.pluginId.empty()) return;                       // without a plugin id no value is ever compared (see valueDiffersFromDefaultAtRow:)
+    if ([self loadDefaultsFromCacheForPluginId:e.pluginId]) return;
+    const NSUInteger gen = _defGen;
+    const std::string pname = e.pluginName, pid = e.pluginId;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self finishDefaultsForGeneration:gen pluginName:pname pluginId:pid];
+    });
+}
+
+- (void)finishDefaultsForGeneration:(NSUInteger)gen pluginName:(std::string)pname pluginId:(std::string)pid {
+    if (gen != _defGen || _hasPluginDefaults || _entries.empty() || _entries[0].pluginId != pid) return;     // another map was opened meanwhile
+    int idx = -1;
+    NSString* found = findPluginByName(pname, pid, idx);
+    Entry pe;
+    std::string err;
+    if (!found || idx < 0 || !loadPlugin(found, idx, pe, err)) return;
+    if (gen != _defGen) return;
+    [self takeDefaultsFrom:pe];
+    if (pe.pluginId == pid) scSaveDefaultsCache(pe, found);
+    [_table setNeedsDisplay:YES];                         // the blue values appear
 }
 
 // YES when the value in this row is not the plugin's own default value.
@@ -8440,7 +8524,6 @@ static NSWindow* sAboutWindow = nil;
             _savedSnapshot = serializeMaps(_entries);
             _hasSnapshot = YES;
             [self resetHistory];
-            [self setStatusText:@"Reading the plugin's default values ..."];
             [self refreshDefaults];
             [self refreshView];
             NSString* msg = [NSString stringWithFormat:@"Opened %@ (%zu parameters).",

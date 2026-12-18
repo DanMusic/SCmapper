@@ -10,6 +10,9 @@ SCmapper release notes
 - New window frame: a toolbar on top (page name, status line, Open plugin GUI, LEARN, undo, redo, Save) and a sidebar
   with Maps, Plugins, Settings and Guide. "Load plugin..." is now Plugins in the sidebar.
 - New Settings page (Cmd+,): Appearance, help hints, and shortcuts to the maps folder and the backups folder.
+- Opening a map is faster. The map is shown first; the plugin's default values (they colour changed values blue) are read
+  right afterwards and remembered in ~/Library/Application Support/SCmapper/defaults, so a plugin is loaded for this only once,
+  until it is updated.
 
 1.0.1 - 12 December 2026
 ----------------------------
