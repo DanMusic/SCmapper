@@ -225,8 +225,7 @@ controls to learn.</p>
 <figure class="shot"><img src="images/image_parameters_dark.png" width="1300" height="719" alt="The Parameters view"><figcaption>The Parameters view. Values in blue differ from the plugin's own defaults. A yellow cell has a problem: here the displayName is longer than 13 characters.</figcaption></figure>
 <div class="box">
 <p>One row for every parameter the plugin reports. The table shows <b>id</b>, <b>name</b>, <b>value</b>, <b>displayName</b> and
-<b>mapsTo</b>. Click a row and the top card on the right shows the rest: the parameter's id and type under its name, and the fields
-below. Click a cell and type, or drag a value up and down. Esc cancels typing. The filter above the table (⌘F) shows only the
+<b>mapsTo</b>. Click a row and the top card on the right shows the rest, in the fields under its name. Click a cell and type, or drag a value up and down. Esc cancels typing. The filter above the table (⌘F) shows only the
 rows that match some text.</p>
 <table>
 <tr><th>Column or field</th><th>What it is</th></tr>
@@ -238,7 +237,6 @@ rows that match some text.</p>
 <tr><td><b>minValue</b>, <b>maxValue</b></td><td>Optional, 0 to 1. Together they set the range the value is placed in. Fill in both with minValue above maxValue to flip the direction.</td></tr>
 <tr><td><b>knobMode</b></td><td>Optional: how the knob acts on this parameter (BIPOLAR, REVERSED, SINGLE, SPREAD or SPREAD_REVERSED). Empty = left out.</td></tr>
 <tr><td><b>guiQuantization</b></td><td>Optional whole number from 2 to 15, for stepped parameters: the number of positions. Empty = left out.</td></tr>
-<tr><td><b>paramType</b></td><td>What kind of parameter the plugin says it is (Float, Toggle, Discrete, List …). Read from the plugin, never saved. With an opened .json it appears when you open the plugin's window.</td></tr>
 <tr><td><b>setValueForDisplay</b></td><td>The value (0.0 to 1.0, one decimal) Console 1 uses when it builds its display. Pick 0.0, 1.0 or enter your own. Empty = left out. A value that is not allowed turns yellow and stops you from saving.</td></tr>
 </table>
 </div>
