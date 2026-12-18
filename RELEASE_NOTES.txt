@@ -36,6 +36,8 @@ SCmapper release notes
 - Settings > Backup of all maps (and File > Back Up All Maps... / Restore Maps from Zip...): a zip on the Desktop with a copy of
   every map, and a way to put the maps back. Only valid map files are put back, and a map that is replaced is saved in Backups first.
 - New app icon: a white tile with a soft slanted sheen, like the other two apps from the same maker, with the same equaliser bars.
+- New user guide, written again for the new look and in the same form as the guides of the other two apps: one column with the contents
+  on the left. It does not load anything from the internet any more (the old one fetched a font from Google when it was opened).
 - The check report only names the files that have problems; the files that are fine are only counted.
 - Choosing a plugin in the Plugins list no longer jumps to the Maps list. The list stays, the open plugin is highlighted,
   and the status line says if maps for that plugin already exist.

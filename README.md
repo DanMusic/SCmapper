@@ -29,8 +29,8 @@ builds, puts a copy in `/Applications` and opens the app. `./package.sh` then ma
 
 - `main.mm`: the whole app (single file, Objective-C++ / Cocoa, ARC, no nib)
 - `CMakeLists.txt`, `rebuild.sh`, `package.sh`: build and packaging
-- `docs/SCmapper Guide.html`: the user guide, bundled in the app
-- `AppIcon.icns`, `icon/makeicon.m`: the icon and the script that made it
+- `docs/SCmapper Guide.html`, `docs/images/`: the user guide and its pictures; `make_guide.py` puts the pictures inside the file, and that file is the guide bundled in the app
+- `AppIcon.icns`, `icon/`: the icon, `make_icon.py` (draws it) and `make_icns.sh` (makes the .icns)
 - `VERSION`, `BUILD`: version number and an automatic build counter
 
 ## License

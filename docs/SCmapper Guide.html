@@ -3,103 +3,458 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SCmapper Guide</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<title>SCmapper · user guide</title>
 <style>
-/* Same look as the C1 MIDI Guide: dark panel, rounded cards, orange accent */
-:root{color-scheme:dark;--bg:#1C1D21;--panel:#222429;--card:#2A2C32;--line:#3A3C43;--ink:#E8E8EA;--sub:#9A9BA1;--dim:#6E7076;--sel:#F2A65A;--green:#00E65A;--yellow:#FFC800}
+/* The same form as the guides of C1 MIDI and Plugin Scanner: white page, black text, ONE column read from top to
+   bottom, the contents on the left, the Mac's own font (nothing is loaded from the internet).
+   The screenshots are dark, except one light one where Appearance is told. */
+:root{color-scheme:light;--bg:#FFFFFF;--panel:#F5F5F7;--card:#FFFFFF;--line:#D9D9DF;--ink:#1C1D21;--sub:#55575D;
+--dim:#7E8086;--blue:#0060DF;--warn:#B35900}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
-body{font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(20px,3vw,44px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-h1{font:700 clamp(32px,4.4vw,48px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
-h2{font:700 24px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;margin:0 0 8px}
-p{margin:0 0 12px;max-width:72ch}
+body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.band+.band{padding-top:0}
+.wrap{max-width:960px;margin:0 auto}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 -apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h2{font:700 26px/1.15 -apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 10px}
+h3{font:600 17px/1.3 -apple-system,BlinkMacSystemFont,"Helvetica Neue",system-ui,sans-serif;margin:18px 0 4px}
+p{margin:0 0 12px}
+a{color:var(--blue)}
 .lead{color:var(--sub);font-size:17px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
-.box{background:var(--panel);border-radius:14px;padding:18px}
+.box{background:var(--panel);border-radius:14px;padding:18px 20px}
+.box>h3:first-child{margin-top:0}
 .box ul,.box ol{margin:8px 0 0;padding-left:20px}
-.box li{margin:5px 0}
-.k{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:14px;white-space:nowrap}
-.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:5px}
-.warn{border-left:3px solid var(--sel);padding-left:12px;color:var(--sub)}
-.note{color:var(--dim);font-size:13px;margin-top:22px}
-@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box li{margin:12px 0}
+.box li p{margin:4px 0 0}
+.box li ul{margin:6px 0 0}
+.box li li{margin:4px 0}
+.k{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:15px;white-space:nowrap}
+.s{color:var(--sub)}
+.o{color:var(--warn)}
+.note{color:var(--sub);font-size:15px;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-size:16px}
+td,th{text-align:left;vertical-align:top;padding:8px 10px;border-top:1px solid var(--line)}
+tr:first-child td,tr:first-child th{border-top:0}
+th{color:var(--sub);font-weight:600;font-size:14px}
+td:first-child{white-space:nowrap}
+figure.shot{margin:14px 0 18px}
+figure.shot img{display:block;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+figure.shot figcaption{color:var(--sub);font-size:15px;margin-top:6px}
+/* printing / PDF: the same look, nothing split across two pages */
+@page{size:A4;margin:12mm;background:#FFFFFF}
+@media print{
+ html,body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:var(--bg)}
+ body{font-size:14px}
+ .band{padding:10px 0}
+ figure.shot,li,tr{break-inside:avoid}
+ .box{-webkit-box-decoration-break:clone;box-decoration-break:clone}
+ h2,h3{break-after:avoid}
+ a{color:inherit;text-decoration:none}
+}
+/* the contents on the left: stays while you scroll, the section you read is marked */
+body{padding-left:240px}
+#toc{position:fixed;top:0;left:0;bottom:0;width:240px;overflow-y:auto;padding:24px 12px 24px 16px;background:var(--panel);border-right:1px solid var(--line);font-size:14px}
+#toc a{display:block;color:var(--sub);text-decoration:none;padding:4px 10px;border-radius:6px;line-height:1.3}
+#toc a:hover{background:#E8E8ED;color:var(--ink)}
+#toc a.top{color:var(--ink);font-weight:700;font-size:15px;margin:0 0 8px}
+#toc a.on{background:#E1E1E7;color:var(--ink)}
+h2[id],h1[id]{scroll-margin-top:16px}
+@media(max-width:900px){#toc{display:none}body{padding-left:0}}
+@media print{#toc{display:none}body{padding-left:0}}
+/* opened with ?pdf after the address: no contents, so Safari's File > Export as PDF makes one long page of the
+   guide at full width */
+html.pdf #toc{display:none}
+html.pdf body{padding-left:0}
 </style>
 </head>
 <body>
+<nav id="toc" aria-label="Contents"></nav>
+
 <section class="band"><div class="wrap">
-  <h1>SCmapper</h1>
-  <p class="lead">Make your own parameter maps for Softube Console 1. SCmapper opens a VST3 plugin (or an existing map file), lets you decide which Console 1 control each plugin parameter belongs to, and saves a map file that Console 1 reads.</p>
-  <p class="note" style="margin-top:0">SCmapper is not made by or affiliated with Softube, Steinberg or Apple. Map files are plain JSON in the format Console 1 already reads.</p>
+<h1>SCmapper · user guide</h1>
+<p class="lead">SCmapper makes map files for the Softube Console 1. You open a VST3 plugin, decide which Console 1 control
+moves which plugin parameter, set the start values and save. Console 1 then reads the map, and the plugin works with
+the hardware.</p>
+<p class="lead">A map is a plain text file (JSON) in the folder Console 1 already reads. SCmapper never adds anything
+else to that folder, and it never changes the format.</p>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap grid">
- <div class="box"><h2>Quick start</h2>
-  <ol>
-   <li>Click <span class="k">Plugins</span> in the sidebar, then choose a vendor and a plugin in the list. <span class="k">Settings</span> has <span class="k">Scan Plugins Again</span>, which finds newly installed ones and tells how many plugin files could not be read. The round file icon beside the search field (<span class="k">Open JSON...</span>) opens an existing map file instead. <span class="k">Settings</span> has a <span class="k">Show in Finder</span> button for the SCMaps folder, where you can copy the maps for your own backup or delete one.</li>
-   <li>Press <span class="k">+</span> to add a map (one per mapType: EQ, Comp, Shape, ...). Choose whether it starts with the plugin's own values or copies the values of the shown map.</li>
-   <li>Pick a <b>mapsTo</b> for each parameter in the table, or use <span class="k">LEARN</span> (below).</li>
-   <li>Fill in mapName, mapType and displayName on the right, then <span class="k">Save...</span>.</li>
-  </ol>
- </div>
- <div class="box"><h2>The window</h2>
-  <ul>
-   <li><b>Left:</b> the sidebar (Maps, Plugins, Settings, Guide) and the list of maps or plugins, with search and vendor filter.</li>
-   <li><b>Toolbar:</b> the page name, the status line (what the app has just done), <span class="k">Open plugin GUI</span>, <span class="k">LEARN</span>, undo/redo and Save. Under it: a table filter and the <span class="k">?</span> help button. Press <span class="k">?</span> and move the mouse over anything to see what it does.</li>
-   <li><b>Middle:</b> one tab per map and the parameter table. Values in blue differ from the plugin's own defaults.</li>
-   <li><b>Right:</b> last id, mapName, mapType, displayName and the other map fields, plus the meters.</li>
-   <li><b>Settings</b> (also Cmd+,) has Appearance (Automatic, Dark or Light), the help hints and shortcuts to your folders.</li>
-  </ul>
- </div>
+<section class="band"><div class="wrap">
+<h2>Getting started</h2>
+<div class="box">
+<ol>
+<li><b>What you need</b>
+<ul>
+<li>A Mac with Apple Silicon (M1 or newer) and macOS 11 or later. Intel Macs are not supported.</li>
+<li>The VST3 plugins you want to map, installed on this Mac.</li>
+<li>A Softube Console 1 with Softube's software, which reads the maps.</li>
+</ul></li>
+<li><b>Install</b>
+<p>Drag <b>SCmapper.app</b> to your Applications folder and open it.</p>
+<p>The first time, macOS says it cannot check the app. Open <b>System Settings › Privacy &amp; Security</b>,
+scroll down and click <b>Open Anyway</b>. You only do this once.</p></li>
+<li><b>Choose a plugin</b>
+<p>The first time, SCmapper looks for your installed VST3 plugins. Click <b>Plugins</b> in the sidebar and choose
+one in the list. SCmapper reads its parameters, and you can start a map. A tick beside a plugin means a map for it
+already exists.</p>
+<p>If you install plugins later, press <b>Scan Plugins Again</b> in <b>Settings</b>.</p></li>
+<li><b>Make the map</b>
+<p>Give each Console 1 control a plugin parameter: click a control and choose its parameter on the right, or use
+<b>Learn</b> and move the control in the plugin's own window. See <a href="#controls-and-learn">Controls and Learn</a>.</p></li>
+<li><b>Fill in the names and save</b>
+<p>Check <b>mapName</b>, <b>mapType</b> and <b>displayName</b> in the <b>MAP</b> card on the right, then press
+<b>Save…</b> (⌘S). The map is saved in the Softube folder, and Console 1 finds it there.</p></li>
+</ol>
+<p class="note">Your maps are the files in <span class="k">~/Library/Application Support/Softube/SCMaps</span>. Click
+<b>Maps</b> in the sidebar to see them and to open one.</p>
+</div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap grid">
- <div class="box"><h2>LEARN</h2>
-  <p>Map parameters by touching the plugin instead of scrolling the table.</p>
-  <ol>
-   <li>Open the plugin GUI, then press <span class="k">LEARN</span>. A window with the Console 1 layout appears; you can move and resize it.</li>
-   <li>Click a control in the grid. It turns <span class="dot" style="background:var(--sel)"></span>orange and shows "...", meaning it is waiting.</li>
-   <li>Move the parameter in the plugin. The control turns <span class="dot" style="background:var(--green)"></span>green and shows the id it got.</li>
-  </ol>
-  <ul>
-   <li>The yellow <span class="k">Shift</span> button switches the grid to the Shift functions: same layout, press it before you choose a control. Hard Gate is Shift + Gate.</li>
-   <li>Click a green control to re-assign it. Option-click clears it.</li>
-   <li>LEARN only sets the mapsTo. The values in the table do not change while it is open, and the plugin's controls go back to the table's values when you close LEARN. To take values from the plugin, use <span class="k">Open plugin GUI</span> without LEARN.</li>
-   <li>The grid follows the mapType of the shown map (Filter, Shape, Drive, Comp, EQ).</li>
-  </ul>
- </div>
- <div class="box"><h2>Console 1 limits to know</h2>
-  <ul>
-   <li><b>Ids go up to 999</b> (998 when FakeThreshold is on). SCmapper warns when a save would go past that; "last id" decides how many parameters are written.</li>
-   <li>Trailing parameters that are MIDI CC in the plugin are trimmed from the end of the list.</li>
-   <li><b>External S/C</b> is left as it is when values are reset (Comp and Shape maps), so it keeps receiving the side-chain from Console 1.</li>
-   <li>Give every map of the same mapType its own displayName. If Softube already ships a map for the plugin, choose a mapName and displayName that differ from theirs.</li>
-  </ul>
-  <p class="warn" style="margin-top:12px">Console 1 reads every .json file in its SCMaps folder and only accepts the exact format SCmapper writes. Do not put other files in that folder.</p>
- </div>
+<section class="band"><div class="wrap">
+<h2>The window</h2>
+<figure class="shot"><img src="images/image_window_dark.png" alt="The Maps page with a map open in the Controls view"><figcaption>A map open in the Controls view. Left: the sidebar and the list. Middle: the Console 1 controls.
+Right: the cards for the chosen control and for the map.</figcaption></figure>
+<div class="box">
+<h3>The sidebar</h3>
+<ul>
+<li><b>Maps</b> – your maps: the .json files in the SCMaps folder. Click one to open it.</li>
+<li><b>Plugins</b> – your installed VST3 plugins. Click one to make a map for it.</li>
+<li><b>Settings</b> – appearance, window size, plugin scan, help, your folders and the tools for map files.</li>
+<li><b>Guide</b> – this guide, in your browser.</li>
+</ul>
+<h3>The list</h3>
+<p>Next to the sidebar: the maps or the plugins, with a search field and a vendor filter. The round file button beside
+the search field (<b>Open JSON…</b>) opens a map file from anywhere, for example one outside the SCMaps folder.</p>
+<h3>The toolbar</h3>
+<ul>
+<li>The name of the plugin or map, and the <b>status</b>. The status shows what SCmapper has just done for a few seconds.
+Otherwise it shows help for whatever the pointer is over.</li>
+<li><b>Controls | Parameters</b> – two views of the same map.</li>
+<li><b>Learn</b>, <b>Open plugin GUI</b>, undo and redo, the help button and <b>Save…</b>.</li>
+</ul>
+<h3>The two views</h3>
+<ul>
+<li><b>Controls</b> shows the controls of the Console 1 for the map's mapType. Click one to give it a parameter.</li>
+<li><b>Parameters</b> shows a table with all of the plugin's parameters. See <a href="#the-parameter-table">The parameter table</a>.</li>
+</ul>
+<h3>The right-hand column</h3>
+<ul>
+<li>At the top: <b>Restore from backup…</b> and <b>Reset values to defaults…</b>.</li>
+<li><b>SELECTED</b> – the control (Controls) or parameter (Parameters) you chose, and the fields that change it.</li>
+<li><b>MAP</b> – the map's own fields: mapName, mapType, displayName and the others. See <a href="#the-map-card">The MAP card</a>.</li>
+</ul>
+<h3>Help while you work</h3>
+<p>Move the pointer over any button, field or column, and a short help text appears in the toolbar's status field. The
+<b>?</b> button in the toolbar (⌘/) turns the help on or off.</p>
+</div>
 </div></section>
 
-<section class="band" style="padding-top:0"><div class="wrap grid">
- <div class="box"><h2>Keeping a file correct</h2>
-  <ul>
-   <li>Opening a plugin for a map file checks the file against the plugin. If ids or names differ, <span class="k">Fix from plugin...</span> shows what would change (id and name, found by paramId) and does nothing until you press Apply.</li>
-   <li>Yellow cells are missing fields. <span class="k">Complete from plugin...</span> fills them in, again with a preview first.</li>
-   <li><span class="k">Reset values to defaults...</span> and <span class="k">Restore from backup...</span> sit in the top bar.</li>
-   <li><span class="k">⌘Z</span> undoes any change. Nothing is written until you press Save.</li>
-  </ul>
- </div>
- <div class="box"><h2>Editing values</h2>
-  <ul>
-   <li>Click a value and type, or drag up and down. With the plugin GUI open the table and the plugin follow each other. Esc cancels typing.</li>
-   <li><span class="k">Copy map</span> / <span class="k">Paste map</span> move a map between tabs or files.</li>
-   <li>Drop a .json file on the window to open it.</li>
-  </ul>
- </div>
- <p class="note" style="margin-top:16px">Softube and Console 1 are trademarks of Softube AB. VST is a registered trademark of Steinberg Media Technologies GmbH. Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions. SCmapper is free software under the MIT License.</p>
+<section class="band"><div class="wrap">
+<h2>Making a map</h2>
+<figure class="shot"><img src="images/image_plugins_dark.png" alt="The Plugins page"><figcaption>The Plugins page. A tick means a map for the plugin already exists. The plugin that is open is
+highlighted.</figcaption></figure>
+<div class="box">
+<ol>
+<li><b>Choose the plugin</b>
+<p>In <b>Plugins</b>, click the plugin. Search by name or vendor, or choose one vendor in the menu. If maps for the
+plugin already exist, the status says how many (you find them under <b>Maps</b>). You stay on the Plugins page, so you can
+look at another plugin and come back.</p></li>
+<li><b>Add a map</b>
+<p>A plugin can have several maps, one for each section of the Console 1 it is used in. Press <b>+</b> beside the map tabs.
+SCmapper asks for the <b>mapType</b>: <b>Pre</b>, <b>Filter</b>, <b>Shape</b>, <b>EQ</b>, <b>Comp</b> or <b>Drive</b>. Then it
+asks whether the new map starts with <b>Plugin defaults</b> (the plugin's own values, and no control chosen) or with the
+<b>values from the shown map</b>.</p>
+<p>Each map has its own tab. The small <b>×</b> on a tab deletes that map, after asking. One map must always stay.</p></li>
+<li><b>Give the controls their parameters</b>
+<p>See <a href="#controls-and-learn">Controls and Learn</a>. Each parameter can only have one control.</p></li>
+<li><b>Set the values</b>
+<p>The <b>value</b> is where the parameter starts when Console 1 loads the plugin. Change it in the Parameters view, or open
+the plugin's window and set the plugin up as you want it to start. See <a href="#the-plugin-window">The plugin window</a>.</p></li>
+<li><b>Name it</b>
+<p>In the <b>MAP</b> card: <b>mapName</b>, <b>mapType</b> and <b>displayName</b>. Read
+<a href="#names-that-must-be-unique">Names that must be unique</a> first.</p></li>
+<li><b>Save</b>
+<p>Press <b>Save…</b> (⌘S). SCmapper warns first if something looks wrong, for example the same control used twice or an
+id above 999. The file is named <span class="k">VST3SCMap_&lt;vendor&gt;_&lt;plugin&gt;_Alt.json</span> and goes in the SCMaps
+folder. After the first save of a new map, SCmapper moves to <b>Maps</b>, where the map now stands. When you save over an
+older file, the old version is kept first. See <a href="#backups">Backups</a>.</p></li>
+</ol>
+<p class="note">Nothing is written to disk until you press Save. ⌘Z undoes any change. If you close the window or quit with
+something unsaved, SCmapper asks first. <b>Save As…</b> (⇧⌘S) in the File menu saves under another name.</p>
+</div>
 </div></section>
 
+<section class="band"><div class="wrap">
+<h2>Controls and Learn</h2>
+<figure class="shot"><img src="images/image_learn_dark.png" alt="The Controls view with Learn switched on"><figcaption>Learn is on and waiting: one control is orange. The legend under the controls tells what the looks mean.</figcaption></figure>
+<div class="box">
+<p>The <b>Controls</b> view is the Console 1 itself, for the map's mapType. A control with a parameter shows it. Click a
+control to choose it, then pick its parameter in the <b>SELECTED</b> card on the right.</p>
+<h3>Learn</h3>
+<p>Instead of scrolling through the parameters, touch the plugin:</p>
+<ol>
+<li>Press <b>Learn</b>. The plugin's window opens for you.</li>
+<li>Click a control in the grid. It turns <span class="o">orange</span>: it is waiting.</li>
+<li>Move the matching control in the plugin's window. The parameter you moved is given to the control.</li>
+</ol>
+<ul>
+<li>The <b>Shift</b> button in the grid works like the Shift button on the Console 1: press it first, and the controls are the
+Shift functions of the same places. A control with an orange dot has a Shift function.</li>
+<li>Click a control that already has a parameter to choose another. <b>Option-click</b> clears a control.</li>
+<li>Learn only chooses which parameter belongs to a control. It does not change the values. To take values from the plugin,
+use <b>Open plugin GUI</b> without Learn.</li>
+<li>The legend under the grid tells what the looks mean: not assigned, has a parameter, chosen, Learn is waiting, Shift
+function assigned.</li>
+</ul>
+<p class="note">Learn needs the plugin's window, so it only works for a map made from a VST3 plugin, or an opened .json whose
+plugin SCmapper finds. It does not work on Softube's own <span class="k">SCMap_…</span> files.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The parameter table</h2>
+<figure class="shot"><img src="images/image_parameters_dark.png" alt="The Parameters view"><figcaption>The Parameters view. Values in blue differ from the plugin's own defaults. A yellow cell is missing something.</figcaption></figure>
+<div class="box">
+<p>One row for every parameter the plugin reports. Click a cell and type, or drag a value up and down. Esc cancels typing.
+The filter above the table (⌘F) shows only the rows that match some text.</p>
+<table>
+<tr><th>Column</th><th>What it is</th></tr>
+<tr><td><b>id</b></td><td>The parameter's number in this map, counted from 0. Use <b>last id</b> in the MAP card to cut the list short.</td></tr>
+<tr><td><b>name</b></td><td>The parameter's name as the plugin reports it. Read only.</td></tr>
+<tr><td><b>mapsTo</b></td><td>Which Console 1 control moves this parameter. The choices depend on the mapType. Each choice can only be used once per map.</td></tr>
+<tr><td><b>displayName</b></td><td>Optional short label for Console 1's display, at most 13 characters. A longer one is cut off there, and the cell turns yellow. It does not have to be unique.</td></tr>
+<tr><td><b>value</b></td><td>The start value, 0 to 1. With the plugin's window open, the table and the plugin follow each other. Blue means different from the plugin's default.</td></tr>
+<tr><td><b>minValue</b>, <b>maxValue</b></td><td>Optional, 0 to 1. Together they set the range the value is placed in. Fill in both with minValue above maxValue to flip the direction.</td></tr>
+<tr><td><b>knobMode</b></td><td>Optional: how the knob acts on this parameter (BIPOLAR, REVERSED, SINGLE, SPREAD or SPREAD_REVERSED). Empty = left out.</td></tr>
+<tr><td><b>guiQuantization</b></td><td>Optional whole number from 2 to 15, for stepped parameters: the number of positions. Empty = left out.</td></tr>
+<tr><td><b>paramType</b></td><td>What kind of parameter the plugin says it is (Float, Toggle, Discrete, List …). Read from the plugin, never saved. With an opened .json it appears when you open the plugin's window.</td></tr>
+<tr><td><b>setValueForDisplay</b></td><td>The value (0.0 to 1.0, one decimal) Console 1 uses when it builds its display. Pick 0.0, 1.0 or enter your own. Empty = left out. A value that is not allowed turns yellow and stops you from saving.</td></tr>
+</table>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The MAP card</h2>
+<div class="box">
+<p>The fields that belong to the whole map. They are on the right, under <b>MAP</b>.</p>
+<table>
+<tr><th>Field</th><th>What it is</th></tr>
+<tr><td><b>last id</b></td><td>Parameters above this id are left out of the map. Type a number, drag it or use the arrows. See <a href="#console-1-limits">Console 1 limits</a>.</td></tr>
+<tr><td><b>mapName</b></td><td>The name of this map (the tab's name). It must be unique in the file.</td></tr>
+<tr><td><b>mapType</b></td><td>Which Console 1 section the map is for: Pre, Filter, Shape, EQ, Comp or Drive. Changing it clears the mapsTo choices.</td></tr>
+<tr><td><b>displayName</b></td><td>The plugin's name as Console 1 shows it. Empty = the plugin's own name.</td></tr>
+<tr><td><b>displayNameShort</b></td><td>A shorter displayName. The default is the first 10 characters of the displayName.</td></tr>
+<tr><td><b>autoMakeup</b></td><td>Optional automatic makeup for Console 1's display: 0, 0.25, 0.5, 0.75 or 1. Blank = the line is not written.</td></tr>
+<tr><td><b>collectionId</b></td><td>Groups plugins from the same maker, in capitals without spaces. SSX_COLLECTION_CONSOLE1_ is added when you save. Known vendors are filled in for you.</td></tr>
+<tr><td><b>estimateDisplayCurves</b></td><td>Lets Console 1 estimate the display curves for this plugin.</td></tr>
+<tr><td><b>estimateGrMeter</b></td><td>Lets Console 1 estimate a gain reduction meter. Only possible for mapType Comp.</td></tr>
+<tr><td><b>FakeThreshold</b></td><td>Adds a virtual last parameter, so Console 1 can control the threshold of 1176-style compressors, or act as headroom like the input gain in Pre. It locks <b>last id</b>.</td></tr>
+<tr><td><b>meters</b></td><td>The plugin's meters (read-only parameters and gain reduction). They can only be edited for Comp and Shape maps. Tick one to use it as the map's meter reduction.</td></tr>
+</table>
+<p class="note">The two small buttons beside the tabs copy a map's contents and paste them into another map. Paste keeps the
+target's mapName and displayName.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Names that must be unique</h2>
+<div class="box">
+<ul>
+<li><b>mapName</b> must be different for every map in a file.</li>
+<li><b>displayName</b> must be different from the other maps of the same mapType.</li>
+<li>If Softube already ships maps for the plugin, <b>mapName and displayName must also differ from Softube's.</b>
+Otherwise Console 1 gets confused, and the same name can appear several times in its list.</li>
+</ul>
+<p>SCmapper checks the names in your own maps and tells you when a name is already used. It cannot see Softube's own
+maps, so check those yourself.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Console 1 limits</h2>
+<div class="box">
+<ul>
+<li><b>Ids go up to 999</b> – 998 when FakeThreshold is on. SCmapper warns when a save would go past that. Some plugins
+(FabFilter's, for example) have more than a thousand parameters. <b>last id</b> decides how many are written.</li>
+<li>Trailing parameters that are MIDI CC in the plugin are left out at the end of the list.</li>
+<li><b>External S/C.</b> Only Comp and Shape maps can receive the side-chain. Leave its value at 1.0, so the plugin gets
+the side-chain from Console 1's own filters. <b>Reset values to defaults…</b> leaves it as it is. On compressors, set its
+setValueForDisplay to 0.0.</li>
+<li><b>FakeThreshold</b> uses the last id. That is why it locks <b>last id</b>, and why the highest id is then 998.</li>
+<li>Each mapsTo can only be used once in a map. SCmapper warns when you save a map that uses one twice.</li>
+</ul>
+<p class="note">Console 1 reads every .json file in its SCMaps folder and only accepts the exact format SCmapper writes.
+Do not put other files in that folder. SCmapper never does.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>The plugin window</h2>
+<div class="box">
+<p><b>Open plugin GUI</b> (⌘G) opens the plugin's own window. A control you move there changes the value in the table, and a
+value you change in the table moves the plugin's control. Use it to set the plugin up the way you want it to start.</p>
+<ul>
+<li>When you open a .json file, SCmapper finds its plugin in your VST3 folders. Open the plugin window first if you want to
+add parameters above the file's last id: then <b>last id</b> can be raised, and the plugin's other parameters are added.</li>
+<li>If the plugin cannot be found, SCmapper says so, and you can choose the plugin file yourself.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Opening a map and keeping it correct</h2>
+<div class="box">
+<ul>
+<li><b>Open a map</b> – click it under <b>Maps</b>, or use <b>Open JSON…</b> (⇧⌘O), or drop a .json file on the window.
+Softube's own <span class="k">SCMap_…</span> files can be opened too. You can change values and names, but the plugin window,
+Learn, Complete and Reset need the VST3 plugin and cannot be used on them.</li>
+<li><b>Fix from plugin…</b> – when you open the plugin's window for a map file, SCmapper compares the file with the plugin.
+If ids or names differ, it shows what would change (id and name, matched by paramId) and does nothing until you press Apply.</li>
+<li><b>Complete from plugin…</b> – yellow cells are missing something (id, paramId, name or value). When any are, this button
+appears beside the Controls | Parameters switch (and in the Edit menu). It fills them in from the plugin's parameter list.
+You see the changes first. A missing value becomes the plugin's default, so check it.</li>
+<li><b>Reset values to defaults…</b> – sets the values of this map, or of all the plugin's maps, back to the plugin's
+defaults. You choose first, and Undo works. External S/C is left alone on Comp and Shape.</li>
+<li><b>Restore from backup…</b> – opens an earlier version of this map. The file does not change until you press Save.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Backups</h2>
+<div class="box">
+<h3>Older versions of a map</h3>
+<p>When you save over a map, the old version is kept first. The newest 20 are kept for each map, in
+<span class="k">~/Library/Application Support/SCmapper/Backups</span> (never in the Softube folder).</p>
+<ul>
+<li><b>Restore from backup…</b> (File menu, or the button in the right-hand column) opens one of them in the editor.</li>
+<li><b>Settings › Backups of maps you changed › Manage…</b> shows how many there are, opens the folder in Finder, or moves
+them all to the Trash.</li>
+</ul>
+<h3>A zip of all your maps</h3>
+<p><b>Settings › Backup of all maps › Back Up…</b> (also <b>File › Back Up All Maps…</b>) puts a zip on the Desktop with a copy
+of every .json file in the SCMaps folder. Keep it somewhere safe.</p>
+<p><b>Restore…</b> (also <b>File › Restore Maps from Zip…</b>) puts the maps of such a zip back. SCmapper first tells how many
+maps would replace one that is already there, and how many files in the zip are skipped. Only valid maps are put back, and a
+map that is replaced is saved in Backups first. Maps in the folder that are not in the zip stay as they are.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Checking map files</h2>
+<figure class="shot"><img src="images/image_check_dark.png" alt="The result of Check Folder"><figcaption>Check Folder after a test: only the files with problems are listed.</figcaption></figure>
+<div class="box">
+<p>Console 1 only accepts exactly the right format. A map written by hand, or by another program, can have a small mistake
+that makes Console 1 ignore it, for example an extra comma. In <b>Settings</b>, under <b>Check map files</b>:</p>
+<ul>
+<li><b>Check Folder…</b> tests all .json files in a folder you choose, sub folders too, and lists the files that have
+problems. Files without problems are not listed.</li>
+<li><b>Check File…</b> tests one file.</li>
+<li><b>Backups of fixed files › Manage…</b> shows the copies of the originals that were made before a fix.</li>
+</ul>
+<p>Checking never changes anything. When a problem can be fixed (extra commas, ids and names that differ from the plugin,
+missing fields), SCmapper shows what would change and does nothing until you choose to fix. The originals are saved first.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Settings</h2>
+<figure class="shot"><img src="images/image_settings_light.png" alt="The Settings page in the light look"><figcaption>Settings, with Appearance set to Light.</figcaption></figure>
+<div class="box">
+<ul>
+<li><b>Appearance</b> – <b>Automatic</b> (like the Mac), <b>Dark</b> or <b>Light</b>.</li>
+<li><b>Window size</b> – the zoom in per cent, from 60 up to the screen. Type a number and press Return, drag the window's
+corner, or use <b>View › Zoom In / Zoom Out / Actual Size</b>. The size is remembered.</li>
+<li><b>Installed plugins</b> – how many plugins SCmapper found, when they were last read, and how many could not be read
+(<b>Show…</b> lists those files). <b>Scan Plugins Again</b> finds new or updated plugins. It only reads the new or changed
+ones, so it is quick.</li>
+<li><b>Help</b> – show a hint when the pointer is over a button, field or column.</li>
+<li><b>Your files</b> – the maps folder in Finder, and the backups of the maps you changed.</li>
+<li><b>Check map files</b> and <b>Backup of all maps</b> – see above.</li>
+</ul>
+<p class="note">Open Settings in the sidebar or with ⌘, (SCmapper › Settings…).</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Keyboard shortcuts</h2>
+<div class="box">
+<table>
+<tr><td><span class="k">⇧⌘O</span></td><td>Open JSON…</td></tr>
+<tr><td><span class="k">⌘S</span> · <span class="k">⇧⌘S</span></td><td>Save… · Save As…</td></tr>
+<tr><td><span class="k">⌘Z</span> · <span class="k">⇧⌘Z</span></td><td>Undo · Redo</td></tr>
+<tr><td><span class="k">⌘F</span></td><td>Find in the table</td></tr>
+<tr><td><span class="k">⌘G</span></td><td>Open or close the plugin's window</td></tr>
+<tr><td><span class="k">⌘/</span></td><td>Show or hide the help line</td></tr>
+<tr><td><span class="k">⌘+</span> · <span class="k">⌘−</span> · <span class="k">⌘0</span></td><td>Zoom in · Zoom out · Actual size</td></tr>
+<tr><td><span class="k">⌘,</span></td><td>Settings</td></tr>
+<tr><td><span class="k">⌘?</span></td><td>This guide</td></tr>
+<tr><td><span class="k">⌘W</span> · <span class="k">⌘Q</span></td><td>Close · Quit</td></tr>
+</table>
+<h3>In a text field</h3>
+<ul>
+<li><b>Esc</b> undoes what you typed and leaves the field. <b>Return</b> accepts it and leaves the field.</li>
+<li><b>Tab</b> moves to the next field in the right-hand cards.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Where your files are</h2>
+<div class="box">
+<ul>
+<li><span class="k">~/Library/Application Support/Softube/SCMaps</span> – your maps. Console 1 reads this folder.
+<b>Settings › Your files</b> opens it. Back it up, or use <b>Back Up All Maps…</b>.</li>
+<li><span class="k">~/Library/Application Support/SCmapper/</span> – what SCmapper remembers: the list of installed plugins, the
+plugins' default values, the older versions of your maps (<span class="k">Backups</span>) and the originals from fixes
+(<span class="k">CheckBackups</span>). Delete the folder to start from scratch. Console 1 never reads it.</li>
+<li><span class="k">~/Library/Preferences/dk.scmapper.app.plist</span> – the size and place of the window and Appearance.</li>
+<li>SCmapper does not use the internet, and it does not collect or send anything.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>If something does not look right</h2>
+<div class="box">
+<ul>
+<li><b>A plugin is not in the list</b> – press <b>Scan Plugins Again</b> in Settings. Only VST3 plugins in
+<span class="k">/Library/Audio/Plug-Ins/VST3</span> and <span class="k">~/Library/Audio/Plug-Ins/VST3</span> are found. A
+plugin SCmapper could not read is still in the list by its file name, and <b>Settings › Installed plugins › Show…</b> lists
+these files. Often it is a plugin made only for Intel Macs, blocked by macOS, or damaged: reinstalling or updating it may help.</li>
+<li><b>Console 1 does not show my map</b> – check that the file is in the SCMaps folder and that it is valid: <b>Check File…</b>
+in Settings tests it. Check that the mapName and displayName do not clash with Softube's own maps.</li>
+<li><b>The ids or names in a map do not match the plugin any more</b> – a plugin update can change them. Open the plugin's
+window for the map and use <b>Fix from plugin…</b>.</li>
+<li><b>I saved over a map by mistake</b> – <b>Restore from backup…</b> brings an older version back.</li>
+<li><b>I lost maps</b> – <b>Restore…</b> in Settings puts back the maps from a zip you made with <b>Back Up…</b>.</li>
+</ul>
+</div>
+<p class="note">SCmapper is made by Dan Holm Jensen and is free software under the MIT License. It is not made by or affiliated
+with Softube, Steinberg or Apple. Softube and Console 1 are trademarks of Softube AB. VST is a registered trademark of
+Steinberg Media Technologies GmbH. Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries
+and regions. Other product and plugin names mentioned belong to their makers. See About SCmapper for the licences and the
+third-party notices.</p>
+</div></section>
+
+<script>
+// the contents: every heading in the order it is read
+{
+if(/(^|[?&#])pdf\b/.test(location.search.slice(1)+'&'+location.hash.slice(1))) document.documentElement.classList.add('pdf');
+const toc=document.getElementById('toc'), used={};
+const slug=t=>{let k=t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'s';while(used[k])k+='-2';used[k]=1;return k};
+const hs=[...document.querySelectorAll('h1, h2')].filter(h=>!toc.contains(h));
+const links=hs.map(h=>{
+  h.id=h.id||slug(h.textContent);
+  const a=document.createElement('a'); a.href='#'+h.id;
+  a.textContent=h.tagName=='H1'?'SCmapper guide':h.textContent;
+  if(h.tagName=='H1')a.className='top';
+  toc.appendChild(a); return a;});
+const mark=()=>{let i=0;hs.forEach((h,j)=>{if(h.getBoundingClientRect().top<120)i=j});
+  links.forEach((a,j)=>a.classList.toggle('on',j==i));};
+addEventListener('scroll',mark,{passive:true}); mark();
+}
+</script>
 </body>
 </html>

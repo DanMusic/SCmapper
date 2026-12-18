@@ -13,7 +13,8 @@ mkdir -p "$WORK"
 SC_VERSION="$(tr -d ' \n' < "$HERE/VERSION")"
 SC_BUILD=$(( $(tr -d ' \n' < "$HERE/BUILD") + 1 ))
 cp "$HERE/main.mm" "$HERE/CMakeLists.txt" "$HERE/AppIcon.icns" "$WORK/"
-cp "$HERE/docs/SCmapper Guide.html" "$WORK/SCmapper Guide.html"
+# the guide with its pictures (docs/images) put inside the one file; pictures that are not there yet are left out with a warning
+python3 "$HERE/make_guide.py" "$WORK/SCmapper Guide.html"
 cd "$WORK"
 
 if [ ! -d vst3sdk ]; then
