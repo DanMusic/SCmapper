@@ -3042,7 +3042,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     }
 
     _vendorLabel = [NSTextField labelWithString:@""];
-    _vendorLabel.frame = NSMakeRect(20, H - 82, W - 464, 18);
+    _vendorLabel.frame = NSMakeRect(20, H - 66, W - 464, 18);
     _vendorLabel.font = [NSFont systemFontOfSize:13];
     _vendorLabel.textColor = [NSColor secondaryLabelColor];
     _vendorLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -3051,7 +3051,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [c addSubview:_vendorLabel];
 
     _nameLabel = [NSTextField labelWithString:@"No plugin or file loaded"];
-    _nameLabel.frame = NSMakeRect(20, H - 60, W - 464, 24);
+    _nameLabel.frame = NSMakeRect(20, H - 46, W - 464, 24);
     _nameLabel.font = [NSFont boldSystemFontOfSize:17];
     _nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _nameLabel.selectable = YES;
@@ -3614,8 +3614,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _window.backgroundColor = SC_BG;
     {   // a box behind each section: the top bar with the title, the tabs with the table, and the fields on the right
         const CGFloat pX = W - 20 - 400;
-        NSRect fr[3] = { NSMakeRect(12, H - 90, W - 448, 82),          // top bar (the middle only)
-                         NSMakeRect(12, 8, W - 448, H - 106),           // tabs and table
+        NSRect fr[3] = { NSMakeRect(12, H - 80, W - 448, 72),          // top bar (the middle only)
+                         NSMakeRect(12, 8, W - 448, H - 96),            // tabs and table
                          NSMakeRect(pX - 8, 8, 416, H - 16) };          // the right column, full height
         const NSAutoresizingMaskOptions bm[3] = { NSViewWidthSizable | NSViewMinYMargin,
                                                   NSViewWidthSizable | NSViewHeightSizable,
@@ -3625,6 +3625,12 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
             b.autoresizingMask = bm[i];
             [c addSubview:b positioned:NSWindowBelow relativeTo:nil];
         }
+    }
+    {   // the top bar is 10 pt lower than it was: the tab row, the filter row and the Copy/Paste buttons move up, the table and the Controls page get taller
+        NSView* up[] = { _tabScroll, _plusBtn, _filterField, _viewSwitch, _completeBtn, _mapCopyBtn, _mapPasteBtn, _idLabel };
+        for (NSView* v : up) { if (!v) continue; NSRect f = v.frame; f.origin.y += 10; v.frame = f; }
+        NSView* grow[] = { _table.enclosingScrollView, _ctlPage };
+        for (NSView* v : grow) { if (!v) continue; NSRect f = v.frame; f.size.height += 10; v.frame = f; }
     }
     c.autoresizesSubviews = NO;                                  // move everything that exists to the right, then widen the window
     for (NSView* v in c.subviews) { NSRect f = v.frame; f.origin.x += LEFT - 12; v.frame = f; }

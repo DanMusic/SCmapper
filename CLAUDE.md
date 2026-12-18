@@ -64,6 +64,9 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 10. Right cards inherit the new text size; decide the window height from them; the meters list may scroll (a few rows visible is fine). Bring back the mapName field in the top card
     (people are used to naming maps there; keep tab rename too). In the MAP card use the on/off switches (as in Settings > Help) instead of tick boxes.
 
+## To look at later (Dan, 18/12)
+- Go through ALL help texts and make them more effective (shorter, clearer; what it does and what to do). Several are very long. Decide the field's width first.
+
 ## Important lessons
 - Redesign step 2 (17/12): toolbar + sidebar + Settings page coded (patches/apply_chrome47.py). The old editor is still laid out in
   logical units and drawn scaled (uniformly, centred) in the area right of the sidebar; toolbar/sidebar/Settings are real layout.
