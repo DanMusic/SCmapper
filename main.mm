@@ -2231,7 +2231,10 @@ static NSInteger scScanInstalled(void (^progress)(NSInteger i, NSInteger n, NSSt
         if (!md) continue;
         NSNumber* mt = @([md timeIntervalSince1970]);
         NSDictionary* o = old[b];
-        if ([o isKindOfClass:[NSDictionary class]] && [o[@"mtime"] doubleValue] == mt.doubleValue) { nw[b] = o; total += [o[@"plugins"] count]; continue; }
+        BOOL oldUnread = NO;                                                       // an unreadable file is tried again (a timeout or a one-off crash may have been the reason)
+        if ([o isKindOfClass:[NSDictionary class]] && [o[@"plugins"] isKindOfClass:[NSArray class]])
+            for (id q in o[@"plugins"]) if (![q isKindOfClass:[NSDictionary class]] || [q[@"unread"] boolValue]) oldUnread = YES;
+        if (!oldUnread && [o isKindOfClass:[NSDictionary class]] && [o[@"mtime"] doubleValue] == mt.doubleValue && [o[@"plugins"] isKindOfClass:[NSArray class]]) { nw[b] = o; total += [o[@"plugins"] count]; continue; }
         NSArray* pl = scModuleInfo(b);
         if (!pl) pl = scListViaProcess(b);
         if (!pl) pl = @[ @{ @"name": [[b lastPathComponent] stringByDeletingPathExtension], @"vendor": @"", @"version": @"", @"cid": @"", @"unread": @YES } ];   // unreadable: listed by file name
@@ -2254,10 +2257,12 @@ static NSArray<NSDictionary*>* scInstalledPlugins() {
     id root = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
     NSMutableArray* res = [NSMutableArray array];
     if (![root isKindOfClass:[NSDictionary class]]) { cached = res; cachedStamp = md; return res; }
-    NSDictionary* bundles = root[@"bundles"];
+    NSDictionary* bundles = [root[@"bundles"] isKindOfClass:[NSDictionary class]] ? root[@"bundles"] : @{};
     for (NSString* b in bundles) {
         if (!scInVst3Folder(b)) continue;                  // an old scan may still hold plugins from ~/Library: not used any more
+        if (![bundles[b] isKindOfClass:[NSDictionary class]] || ![bundles[b][@"plugins"] isKindOfClass:[NSArray class]]) continue;
         for (NSDictionary* p in bundles[b][@"plugins"]) {
+            if (![p isKindOfClass:[NSDictionary class]]) continue;
             NSMutableDictionary* m = [p mutableCopy]; m[@"bundle"] = b; [res addObject:m];
         }
     }
@@ -2901,6 +2906,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     BOOL _learnOn;                 // LEARN is on: a control that is moved in the plugin window gets the chosen mapsTo
     NSSegmentedControl* _viewSwitch;
     NSButton* _learnPill;
+    NSString* _mapNameOrig;        // the mapName from before the typing started (nil = not typing in the mapName field)
     NSString* _selMenuKey;         // what the first field of the SELECTED card currently lists
     NSString* _vendorMaps;         // the vendor chosen in the maps list (kept while the app runs)
     NSString* _vendorPlugs;        // the vendor chosen in the installed-plugins list
@@ -3030,7 +3036,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     dropView.onHover = ^(BOOL on) {
         AppDelegate* ss = wself;
         if (!ss) return;
-        if (on) { ss->_dropPrevStatus = ss->_statusMsg; [ss setStatusText:@"Release to open the .json file."]; }
+        if (on) { ss->_dropPrevStatus = ss->_statusMsg ?: @""; [ss setStatusText:@"Release to open the .json file."]; }
         else if (ss->_dropPrevStatus) { [ss setStatusText:ss->_dropPrevStatus]; ss->_dropPrevStatus = nil; }
     };
     _window.contentView = dropView;
@@ -3468,6 +3474,8 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [_table addTableColumn:cSet];
     cMin.hidden = YES; cMax.hidden = YES; cKnob.hidden = YES;      // the table shows id, name, value, displayName and mapsTo;
     cSet.hidden = YES; cGuiQ.hidden = YES;                         // the rest is only in the SELECTED card
+    _table.allowsMultipleSelection = NO;      // the SELECTED card follows ONE row
+    _table.allowsColumnReordering = NO;       // the columns stay where they are
     _table.dataSource = self;
     _table.delegate = self;
     _table.target = self;
@@ -4078,6 +4086,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 }
 
 - (void)selectPage:(NSInteger)p {
+    if (p != _page) [self closeLearnPanel];                                // Learn only works while the Controls view is on screen
     if (p == 2) { _page = 2; [self applyPage]; return; }
     if ((p == 1) == _plMode) { _page = p; [self applyPage]; return; }
     [self setPluginMode:(p == 1)];                                         // sets _page and shows it
@@ -4158,9 +4167,9 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
             ff.onFocus = ^{                                      // an empty displayName: suggest the first characters of the parameter name
                 AppDelegate* d = ws;
                 SCFocusField* f = wf;
-                if (!d || !f || f.stringValue.length || d->_entries.empty() || d->_table.selectedRow < 0) return;
-                Param* pp = paramAtRow(d->_entries[d->_cur], [d realRow:d->_table.selectedRow]);
-                if (!pp || isFakeRow(d->_entries[d->_cur], [d realRow:d->_table.selectedRow])) return;
+                if (!d || !f || f.stringValue.length || d->_entries.empty() || [d selViewRow] < 0) return;
+                Param* pp = paramAtRow(d->_entries[d->_cur], [d realRow:[d selViewRow]]);
+                if (!pp || isFakeRow(d->_entries[d->_cur], [d realRow:[d selViewRow]])) return;
                 NSCharacterSet* wsn = [NSCharacterSet whitespaceAndNewlineCharacterSet];
                 NSString* nm = [[NSString stringWithUTF8String:pp->name.c_str()] stringByTrimmingCharactersInSet:wsn];
                 NSString* sug = nm ? [firstChars(nm, kMaxDisplayNameChars) stringByTrimmingCharactersInSet:wsn] : @"";
@@ -4305,7 +4314,8 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         NSString* key = @"";
         if (!_entries.empty()) {
             const Entry& e = _entries[_cur];
-            key = [NSString stringWithFormat:@"P|%ld|%lu|%d|%lld", (long)_cur, (unsigned long)visibleParamCount(e), e.fakeThreshold ? 1 : 0, e.params.empty() ? 0LL : e.params.back().id];
+            key = [NSString stringWithFormat:@"P|%ld|%lu|%d|%lld|%s|%s", (long)_cur, (unsigned long)visibleParamCount(e), e.fakeThreshold ? 1 : 0, e.params.empty() ? 0LL : e.params.back().id,
+                   e.pluginId.c_str(), e.params.empty() ? "" : e.params.back().name.c_str()];
         }
         if (![key isEqualToString:_selMenuKey]) {                                  // the parameters of the map: "id  name"
             _selMenuKey = key;
@@ -4600,8 +4610,10 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         NSInteger count = 0, files = 0;
         for (NSString* b in bundles) {
             if (!scInVst3Folder(b)) continue;              // an old scan may still hold plugins from ~/Library: not used any more
+            if (![bundles[b] isKindOfClass:[NSDictionary class]] || ![bundles[b][@"plugins"] isKindOfClass:[NSArray class]]) continue;
             ++files;
             for (NSDictionary* pl in bundles[b][@"plugins"]) {
+                if (![pl isKindOfClass:[NSDictionary class]]) continue;
                 count++;
                 if (([pl[@"unread"] boolValue] || [pl[@"cid"] length] == 0) && ![bad containsObject:b]) [bad addObject:b];
             }
@@ -4819,8 +4831,9 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         if ([c runModal] != NSAlertFirstButtonReturn) { [self setStatusText:@"The backups were kept."]; return; }
         NSError* terr = nil;
         BOOL ok = [fm trashItemAtURL:[NSURL fileURLWithPath:root] resultingItemURL:nil error:&terr];
-        if (!ok) ok = [fm removeItemAtPath:root error:&terr];
-        [self setStatusText:ok ? @"The backups of maps were moved to the Trash."
+        BOOL forGood = NO;
+        if (!ok) { ok = [fm removeItemAtPath:root error:&terr]; forGood = ok; }
+        [self setStatusText:ok ? (forGood ? @"The Trash was not available, so the backups of maps were deleted for good." : @"The backups of maps were moved to the Trash.")
                                : [NSString stringWithFormat:@"The backups could not be deleted (%@).", terr.localizedDescription]];
     }
 }
@@ -6298,6 +6311,7 @@ static NSWindow* sAboutWindow = nil;
 
 - (void)undoChange:(id)sender {
     [_window makeFirstResponder:nil];          // finishes (and records) something that is being typed
+    [self guiCommit];                          // and a plugin-GUI change that is still waiting to be recorded
     if (_history.empty() || _hpos <= 0) return;
     const NSInteger showMap = _history[(size_t)_hpos].cur;      // the map where the change was made
     [self restoreHistoryTo:_hpos - 1 showMap:showMap];
@@ -6306,6 +6320,7 @@ static NSWindow* sAboutWindow = nil;
 
 - (void)redoChange:(id)sender {
     [_window makeFirstResponder:nil];
+    [self guiCommit];
     if (_history.empty() || _hpos + 1 >= (NSInteger)_history.size()) return;
     const NSInteger showMap = _history[(size_t)_hpos + 1].cur;
     [self restoreHistoryTo:_hpos + 1 showMap:showMap];
@@ -6650,6 +6665,7 @@ static NSWindow* sAboutWindow = nil;
 - (void)controlTextDidChange:(NSNotification*)n {
     if (_entries.empty()) return;
     if (n.object == _mapNameField) {
+        if (!_mapNameOrig) _mapNameOrig = [NSString stringWithUTF8String:_entries[_cur].mapName.c_str()] ?: @"";
         // only a free, non-empty name is taken over while typing; the check is finished when editing ends
         std::string nm = toStd([_mapNameField.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]);
         if (!nm.empty() && !mapNameUsed(_entries, nm, _cur)) { _entries[_cur].mapName = nm; [self rebuildTabs]; }
@@ -6685,17 +6701,20 @@ static NSWindow* sAboutWindow = nil;
     NSCharacterSet* ws = [NSCharacterSet whitespaceAndNewlineCharacterSet];
     if (n.object == _mapNameField) {
         std::string want = toStd([_mapNameField.stringValue stringByTrimmingCharactersInSet:ws]);
+        const std::string before = _mapNameOrig ? toStd(_mapNameOrig) : _entries[_cur].mapName;     // the name from before the typing started
+        _mapNameOrig = nil;
         if (!want.empty() && mapNameUsed(_entries, want, _cur)) {
             NSAlert* a = [NSAlert new];
             a.alertStyle = NSAlertStyleWarning;
             a.messageText = @"mapName already used";
             a.informativeText = [NSString stringWithFormat:
                 @"\"%s\" is used by another map. Every map needs its own mapName.\n\nThe previous name \"%s\" has been kept.",
-                want.c_str(), _entries[_cur].mapName.c_str()];
+                want.c_str(), before.c_str()];
             [a addButtonWithTitle:@"OK"];
             [a runModal];
         }
-        NSString* shownName = [NSString stringWithUTF8String:_entries[_cur].mapName.c_str()];   // empty or used = the name from before
+        _entries[_cur].mapName = (want.empty() || mapNameUsed(_entries, want, _cur)) ? before : want;      // empty or used = the name from before; Esc puts the old text in the field, so the map follows the field
+        NSString* shownName = [NSString stringWithUTF8String:_entries[_cur].mapName.c_str()];
         _mapNameField.stringValue = shownName ? shownName : @"Default";
         [self rebuildTabs];
     } else if (n.object == _shortNameField) {
@@ -6738,6 +6757,8 @@ static NSWindow* sAboutWindow = nil;
             _shortNameField.stringValue = sn2 ? sn2 : @"";
         }
         [self updateNameLabel];
+    } else if (n.object == _collectionIdField) {                                   // Esc puts the old text back in the field: the map follows the field
+        _entries[_cur].collectionId = toStd(normalizeCollectionId(_collectionIdField.stringValue));
     } else if (n.object == _lastIdField) {
         Entry& e = _entries[_cur];
         long long maxId = [self effectiveMaxId:e];
@@ -7561,7 +7582,7 @@ static NSWindow* sAboutWindow = nil;
     }
     BOOL stillThere = NO;                                         // the chosen control must exist in this mapType
     for (SCKnobView* k in _learnButtons) if ([k.name isEqualToString:_ctlSel] || [k.shiftName isEqualToString:_ctlSel]) stillThere = YES;
-    if (!stillThere) _ctlSel = nil;
+    if (!stillThere) { _ctlSel = nil; _learnArmed = nil; }          // a waiting Learn choice of another mapType must not stay
     [self layoutControlsPage];
     [self updateLearnButtons];
 }
@@ -7685,6 +7706,9 @@ static NSWindow* sAboutWindow = nil;
 // A control was moved while a Console 1 control was waiting: that parameter gets the mapsTo. Returns YES when something was assigned.
 - (BOOL)learnAssignParamIndex:(size_t)idx {
     if ([NSProcessInfo processInfo].systemUptime - _learnArmedAt < 0.3) return NO;     // not the plugin's own chatter right after the click
+    BOOL armedHere = NO;                                                              // the waiting choice must exist in the map that is shown
+    for (SCKnobView* k in _learnButtons) if ([k.name isEqualToString:_learnArmed] || [k.shiftName isEqualToString:_learnArmed]) armedHere = YES;
+    if (!armedHere) { _learnArmed = nil; [self updateLearnButtons]; return NO; }
     Entry& e = _entries[_cur];
     if (idx >= visibleParamCount(e)) {
         [self setStatusText:@"Learn: that parameter is hidden by \"last id\". Move another control."];
@@ -7808,6 +7832,7 @@ static NSWindow* sAboutWindow = nil;
     if (!_gui || !_gui->controller || _entries.empty()) return;
     if (!(flags & Steinberg::Vst::kParamValuesChanged)) return;
     if (_learnOn) return;                                        // LEARN only maps: the table values stay
+    if (_guiSyncing) return;                                     // the plugin answers the values that were just sent to it
     BOOL changed = NO;
     for (Param& p : _entries[_cur].params) {
         if (p.missParamId) continue;
@@ -7937,6 +7962,8 @@ static NSWindow* sAboutWindow = nil;
 
 // Cmd+F: jump to the search field
 - (void)focusFilter:(id)sender {
+    if (_page != 0) return;                                       // the search field is only on the Maps page
+    if (_viewMode == 1) [self setViewMode:0];                     // the Controls view has no search field
     [_window makeKeyAndOrderFront:nil];
     [_window makeFirstResponder:_filterField];
     [_filterField selectText:nil];
@@ -8059,6 +8086,7 @@ static NSWindow* sAboutWindow = nil;
     for (id item in vals) {
         if (![item isKindOfClass:[NSArray class]] || [item count] != 3) continue;
         NSArray* t = item;
+        if (![t[0] isKindOfClass:[NSNumber class]] || ![t[1] isKindOfClass:[NSNumber class]] || ![t[2] isKindOfClass:[NSNumber class]]) continue;
         _defId[[t[0] longLongValue]] = [t[2] doubleValue];
         _defPid[[t[1] unsignedLongLongValue]] = [t[2] doubleValue];
     }
@@ -8808,9 +8836,9 @@ static NSWindow* sAboutWindow = nil;
             }
         }
         if (parsedOk) {
+            [self closeGuiClosingWindow:YES];                                    // first, while the old map is still the shown one
             _entries = parsed;
             _cur = 0;
-            [self closeGuiClosingWindow:YES];
             _pluginPath = nil;
             _guiLocatedId = nil;
             _extParams.clear();
