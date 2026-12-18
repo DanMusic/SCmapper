@@ -2804,10 +2804,10 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 @property (assign) NSInteger mapsToCellType;
 @property (strong) NSPopUpButton* autoMakeupPopup;
 @property (strong) NSTextField* collectionIdField;
-@property (strong) NSButton* estimateCurvesCheck;
-@property (strong) NSButton* estimateGrCheck;
+@property (strong) NSSwitch* estimateCurvesCheck;
+@property (strong) NSSwitch* estimateGrCheck;
 @property (assign) BOOL startEditNow;
-@property (strong) NSButton* fakeThresholdCheck;
+@property (strong) NSSwitch* fakeThresholdCheck;
 @property (strong) NSTableView* meterTable;
 @property (strong) NSTextField* meterLabel;
 @property (strong) NSButton* meterAddBtn;
@@ -2910,6 +2910,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     SCLayoutView* _rightHost;         // the right column: Restore/Reset, the SELECTED card and the MAP card
     SCCardView* _selCard;
     SCCardView* _mapCard;
+    NSMutableArray<NSTextField*>* _chkLabels;   // the texts in front of the three switches of the MAP card
     NSTextField* _selTitle;
     NSTextField* _renameField;        // a map tab that is being renamed
     NSTextField* _selSub;
@@ -3189,20 +3190,29 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _collectionIdField.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [_rightHost addSubview:_collectionIdField];
 
-    _estimateCurvesCheck = [NSButton checkboxWithTitle:@"estimateDisplayCurves" target:self action:@selector(estimateChanged:)];
-    _estimateCurvesCheck.frame = NSMakeRect(panelX, H - 508 - panelDy, panelW, 20);
+    _estimateCurvesCheck = [[NSSwitch alloc] initWithFrame:NSMakeRect(panelX, H - 508 - panelDy, 38, 22)];
+    _estimateCurvesCheck.target = self; _estimateCurvesCheck.action = @selector(estimateChanged:);
+    { NSTextField* cl = [NSTextField labelWithString:@"estimateDisplayCurves"]; cl.font = [NSFont systemFontOfSize:13]; cl.textColor = SC_TEXT;
+      if (!_chkLabels) _chkLabels = [NSMutableArray array];
+      [_chkLabels addObject:cl]; [_rightHost addSubview:cl]; }
     _estimateCurvesCheck.enabled = NO;
     _estimateCurvesCheck.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [_rightHost addSubview:_estimateCurvesCheck];
 
-    _estimateGrCheck = [NSButton checkboxWithTitle:@"estimateGrMeter" target:self action:@selector(estimateChanged:)];
-    _estimateGrCheck.frame = NSMakeRect(panelX, H - 534 - panelDy, panelW, 20);
+    _estimateGrCheck = [[NSSwitch alloc] initWithFrame:NSMakeRect(panelX, H - 534 - panelDy, 38, 22)];
+    _estimateGrCheck.target = self; _estimateGrCheck.action = @selector(estimateChanged:);
+    { NSTextField* cl = [NSTextField labelWithString:@"estimateGrMeter"]; cl.font = [NSFont systemFontOfSize:13]; cl.textColor = SC_TEXT;
+      if (!_chkLabels) _chkLabels = [NSMutableArray array];
+      [_chkLabels addObject:cl]; [_rightHost addSubview:cl]; }
     _estimateGrCheck.enabled = NO;
     _estimateGrCheck.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [_rightHost addSubview:_estimateGrCheck];
 
-    _fakeThresholdCheck = [NSButton checkboxWithTitle:@"FakeThreshold" target:self action:@selector(fakeThresholdChanged:)];
-    _fakeThresholdCheck.frame = NSMakeRect(panelX, H - 560 - panelDy, panelW, 20);
+    _fakeThresholdCheck = [[NSSwitch alloc] initWithFrame:NSMakeRect(panelX, H - 560 - panelDy, 38, 22)];
+    _fakeThresholdCheck.target = self; _fakeThresholdCheck.action = @selector(fakeThresholdChanged:);
+    { NSTextField* cl = [NSTextField labelWithString:@"FakeThreshold"]; cl.font = [NSFont systemFontOfSize:13]; cl.textColor = SC_TEXT;
+      if (!_chkLabels) _chkLabels = [NSMutableArray array];
+      [_chkLabels addObject:cl]; [_rightHost addSubview:cl]; }
     _fakeThresholdCheck.enabled = NO;
     _fakeThresholdCheck.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [_rightHost addSubview:_fakeThresholdCheck];
@@ -3907,12 +3917,12 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _mapCard.radius = 10;
     [_rightHost addSubview:_mapCard];
     _selTitle = [NSTextField labelWithString:@"Nothing selected"];
-    _selTitle.font = [NSFont boldSystemFontOfSize:14];
+    _selTitle.font = [NSFont boldSystemFontOfSize:15];
     _selTitle.textColor = SC_TEXT;
     _selTitle.lineBreakMode = NSLineBreakByTruncatingTail;
     [_rightHost addSubview:_selTitle];
     _selSub = [NSTextField labelWithString:@"Click a row in the table."];
-    _selSub.font = [NSFont systemFontOfSize:11];
+    _selSub.font = [NSFont systemFontOfSize:13];
     _selSub.textColor = SC_SECOND;
     [_rightHost addSubview:_selSub];
     _learnPill = [NSButton buttonWithTitle:@"Learn" target:self action:@selector(learnPillClicked:)];
@@ -3984,7 +3994,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         [_rightHost addSubview:ctl];
         [_selControls addObject:ctl];
         NSTextField* lb = [NSTextField labelWithString:kSelIdents[i]];
-        lb.font = [NSFont systemFontOfSize:12];
+        lb.font = [NSFont systemFontOfSize:13];
         lb.textColor = SC_SECOND;
         [_rightHost addSubview:lb];
         [_selLabels addObject:lb];
@@ -4005,7 +4015,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
 - (void)layoutRightHost {
     if (!_selCard || !_mapCard || !_meterDelBtn || !_collectionIdField || !_restoreBtn || !_resetBtn) return;     // not everything is built yet
     const NSRect b = _rightHost.bounds;
-    const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 128, cx = pad + 142, ccw = cw - 142 - 12;
+    const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 136, cx = pad + 150, ccw = cw - 150 - 12;
     CGFloat y = b.size.height - pad;
     const CGFloat bw = floor((cw - 8) / 2);
     _restoreBtn.frame = NSMakeRect(pad, y - 22, bw, 22);
@@ -4013,12 +4023,12 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     y -= 32;
 
     // ---- SELECTED card
-    const CGFloat selH = 12 + 20 + 16 + 10 + 8 * rowH + 6;
+    const CGFloat selH = 12 + 20 + 18 + 10 + 8 * rowH + 6;
     _selCard.frame = NSMakeRect(pad, y - selH, cw, selH);
     _selTitle.frame = NSMakeRect(lx, y - 12 - 20, cw - 24 - 72, 20);
     _learnPill.frame = NSMakeRect(pad + cw - 12 - 64, y - 12 - 22, 64, 22);
-    _selSub.frame = NSMakeRect(lx, y - 12 - 20 - 16, cw - 24, 14);
-    CGFloat ry = y - 12 - 20 - 16 - 10;
+    _selSub.frame = NSMakeRect(lx, y - 12 - 20 - 18, cw - 24, 17);
+    CGFloat ry = y - 12 - 20 - 18 - 10;
     for (NSInteger i = 0; i < 8; ++i) {
         const CGFloat top = ry - i * rowH;
         NSView* c = _selControls[(NSUInteger)i];
@@ -4032,29 +4042,35 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _mapCard.frame = NSMakeRect(pad, pad, cw, y - pad);
     _mapCardTitle.frame = NSMakeRect(lx, y - 12 - 16, cw - 24, 14);
     CGFloat my = y - 12 - 20;
-    _mapNameField.hidden = YES;                                  // a map is renamed on its tab
-    [self rightLabelNamed:@"mapName"].hidden = YES;
-    NSArray* rows = @[ @"last id", @"mapType", @"displayName", @"displayNameShort", @"autoMakeup", @"collectionId" ];
-    NSArray<NSView*>* ctrls = @[ _lastIdField, _mapTypePopup, _displayNameField, _shortNameField, _autoMakeupPopup, _collectionIdField ];
+    _mapNameField.hidden = NO;                                   // mapName is also edited here (a tab can still be renamed by clicking its name)
+    [self rightLabelNamed:@"mapName"].hidden = NO;
+    NSArray* rows = @[ @"mapName", @"last id", @"mapType", @"displayName", @"displayNameShort", @"autoMakeup", @"collectionId" ];
+    NSArray<NSView*>* ctrls = @[ _mapNameField, _lastIdField, _mapTypePopup, _displayNameField, _shortNameField, _autoMakeupPopup, _collectionIdField ];
     for (NSUInteger i = 0; i < rows.count; ++i) {
         const CGFloat top = my - (CGFloat)i * rowH;
-        NSTextField* lb = (i == 0) ? _lastIdLabel : [self rightLabelNamed:rows[i]];
-        lb.font = [NSFont systemFontOfSize:12];
+        NSTextField* lb = (i == 1) ? _lastIdLabel : [self rightLabelNamed:rows[i]];
+        lb.font = [NSFont systemFontOfSize:13];
         lb.textColor = SC_SECOND;
         lb.frame = NSMakeRect(lx, top - rowH + 6, lw, 17);
         NSView* c = ctrls[i];
         const BOOL popup = [c isKindOfClass:[NSPopUpButton class]];
         CGFloat w = ccw;
-        if (i == 0) w = ccw - 24;
+        if (i == 1) w = ccw - 24;
         c.frame = NSMakeRect(cx, top - rowH + (popup ? 2 : 3), w, popup ? 26 : 24);
     }
-    _lastIdStepper.frame = NSMakeRect(cx + ccw - 19, my - rowH + 2, 19, 27);
-    CGFloat cy = my - 6 * rowH - 2;
+    _lastIdStepper.frame = NSMakeRect(cx + ccw - 19, my - 2 * rowH + 2, 19, 27);
+    CGFloat cy = my - 7 * rowH - 2;
     NSArray<NSView*>* checks = @[ _estimateCurvesCheck, _estimateGrCheck, _fakeThresholdCheck ];
-    for (NSView* ck in checks) { ck.frame = NSMakeRect(lx, cy - 22, cw - 24, 20); cy -= 24; }
-    cy -= 6;
+    for (NSUInteger k = 0; k < checks.count; ++k) {
+        checks[k].frame = NSMakeRect(cx + ccw - 38, cy - 26, 38, 22);
+        _chkLabels[k].frame = NSMakeRect(lx, cy - 24, cw - 24 - 50, 18);
+        cy -= rowH;
+    }
+    cy -= 4;
     _meterLabel.frame = NSMakeRect(lx, cy - 17, cw - 24, 17);
     cy -= 17 + 4;
+    _meterLabel.font = [NSFont systemFontOfSize:13];
+    _meterLabel.textColor = SC_SECOND;
     const CGFloat btnY = pad + 12, listBottom = btnY + 26 + 6;
     NSScrollView* ms = _meterTable.enclosingScrollView;
     ms.frame = NSMakeRect(lx, listBottom, cw - 24, MAX(50.0, cy - listBottom));
@@ -5456,9 +5472,9 @@ static NSWindow* sAboutWindow = nil;
     reg(_mapCopyBtn, @"Copy everything in this map. Paste map keeps the target map's mapName and displayName.");
     reg(_mapPasteBtn, @"Replace everything in this map (except its mapName and displayName) with the copied map.");
     reg(_tabScroll, @"One tab per map. Scroll sideways when there are many.");
-    reg(_lastIdLabel, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is ticked. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
-    reg(_lastIdField, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is ticked. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
-    reg(_lastIdStepper, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is ticked. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
+    reg(_lastIdLabel, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is on. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
+    reg(_lastIdField, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is on. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
+    reg(_lastIdStepper, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is on. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
     NSString* tMapName = @"mapName: the name of this map (the tab name). It must be unique in the file. New maps get DefaultEQ, DefaultShape and so on.";
     NSString* tMapType = @"mapType: which Console 1 section this map is for (Pre, Filter, Shape, EQ, Comp or Drive). Changing it clears the mapsTo choices.";
     NSString* tDispName = @"displayName: the plugin's name as Console 1 shows it. Empty = the plugin's own name. Two maps with the same mapType cannot share it.";
@@ -5468,8 +5484,11 @@ static NSWindow* sAboutWindow = nil;
     reg(_mapNameField, tMapName); reg(_mapTypePopup, tMapType); reg(_displayNameField, tDispName);
     reg(_shortNameField, tShort); reg(_autoMakeupPopup, tMakeup); reg(_collectionIdField, tColl);
     reg(_estimateCurvesCheck, @"estimateDisplayCurves: lets Console 1 estimate the display curves for this plugin (writes estimateDisplayCurves: true).");
+    reg(_chkLabels[0], @"estimateDisplayCurves: lets Console 1 estimate the display curves for this plugin (writes estimateDisplayCurves: true).");
     reg(_estimateGrCheck, @"estimateGrMeter: lets Console 1 estimate a gain reduction meter (writes estimateGrMeter: true). Only possible for mapType Comp.");
+    reg(_chkLabels[1], @"estimateGrMeter: lets Console 1 estimate a gain reduction meter (writes estimateGrMeter: true). Only possible for mapType Comp.");
     reg(_fakeThresholdCheck, @"FakeThreshold: adds a virtual parameter FakeThreshold last in the list and writes externalThreshold 1.0 (locks \"last id\"). Mostly used to control the threshold of 1176-style compressors instead of using both input and output. Can also act as headroom, like shift_input gain in Pre.");
+    reg(_chkLabels[2], @"FakeThreshold: adds a virtual parameter FakeThreshold last in the list and writes externalThreshold 1.0 (locks \"last id\"). Mostly used to control the threshold of 1176-style compressors instead of using both input and output. Can also act as headroom, like shift_input gain in Pre.");
     NSString* tMeters = @"meters: the plugin's meters (read-only parameters and gain reduction). They can only be edited for Comp and Shape maps. Tick one to use it as the map's meter reduction.";
     reg(_meterLabel, tMeters); reg(_meterTable, tMeters);
     reg(_meterAddBtn, @"Add a meter to this map. Only for Comp and Shape maps.");
@@ -5695,6 +5714,11 @@ static NSWindow* sAboutWindow = nil;
     [self refreshExtraPanel];
 }
 
+- (void)updateCheckLabels {
+    NSArray<NSSwitch*>* sw = @[ _estimateCurvesCheck, _estimateGrCheck, _fakeThresholdCheck ];
+    for (NSUInteger k = 0; k < sw.count && k < _chkLabels.count; ++k) _chkLabels[k].textColor = sw[k].enabled ? SC_TEXT : SC_DIM;
+}
+
 - (void)refreshExtraPanel {
     BOOL has = !_entries.empty();
     _autoMakeupPopup.enabled = has;
@@ -5708,6 +5732,7 @@ static NSWindow* sAboutWindow = nil;
         _estimateCurvesCheck.state = NSControlStateValueOff;
         _estimateGrCheck.state = NSControlStateValueOff;
         _estimateGrCheck.enabled = NO;
+        [self updateCheckLabels];
         return;
     }
     Entry& e = _entries[_cur];
@@ -5726,6 +5751,7 @@ static NSWindow* sAboutWindow = nil;
     _estimateGrCheck.enabled = comp;
     _estimateGrCheck.state = (comp && e.estimateGrMeter) ? NSControlStateValueOn : NSControlStateValueOff;
     _fakeThresholdCheck.state = e.fakeThreshold ? NSControlStateValueOn : NSControlStateValueOff;
+    [self updateCheckLabels];
 }
 
 // ---------- Menu bar ----------
@@ -5869,7 +5895,7 @@ static NSWindow* sAboutWindow = nil;
     [self updateLastIdField];
     [self setStatusText:_entries[_cur].fakeThreshold
         ? (lowered ? @"FakeThreshold added as the last parameter (id 999). \"last id\" was lowered to 998, because Console 1 cannot use ids above 999."
-                   : @"FakeThreshold added as the last parameter. \"last id\" is locked while it is ticked.")
+                   : @"FakeThreshold added as the last parameter. \"last id\" is locked while it is on.")
         : @"FakeThreshold removed."];
     [self noteChange];
 }
