@@ -33,11 +33,6 @@ struct IGainReductionInfo : Steinberg::FUnknown {
 };
 }
 
-// Set to true if read-only parameters (meters) should NOT be listed under "parameters"
-static const bool kExcludeMetersFromParameters = false;
-// Set to true to also list read-only parameters under "meters"
-static const bool kIncludeReadOnlyMeters = false;
-
 static Steinberg::Vst::HostApplication gHost;
 static const char* kGainReductionMeterName = "Gain Reduction";
 
@@ -191,7 +186,7 @@ static bool setValueForDisplayInvalid(const std::string& v) {      // empty, or 
     if (v.empty()) return false;
     const char* b = v.c_str();
     if (!((b[0] >= '0' && b[0] <= '9') || b[0] == '.')) return true;      // a text, true, null ...
-    {   // review43: own parser (digits and at most one dot), so the result does not depend on the locale
+    {   // own parser (digits and at most one dot), so the result does not depend on the locale
         int dots = 0, digits = 0;
         for (const char* q = b; *q; ++q) {
             if (*q == '.') ++dots;
@@ -499,7 +494,7 @@ static std::string esc(const std::string& s) {
 }
 
 static std::string num(double v) {
-    if (!(v >= -1e300 && v <= 1e300)) v = 0.0;   // review43: no nan/inf in the JSON
+    if (!(v >= -1e300 && v <= 1e300)) v = 0.0;   // no nan/inf in the JSON
     std::string s = toStd([NSString stringWithFormat:@"%.6f", v]);   // locale independent
     while (s.size() > 1 && s.back() == '0' && s[s.size() - 2] != '.') s.pop_back();
     return s;
@@ -714,7 +709,7 @@ static std::string joinMembers(const std::string& indent, const Items& items,
         return false;
     };
     auto addExtra = [&](const Extra& x) {
-        if (have(x.key)) return;   // review43: the written value wins, never a duplicate key
+        if (have(x.key)) return;   // the written value wins, never a duplicate key
         lines.push_back(indent + "\"" + x.key + "\": " + x.raw);
     };
     for (const Extra& x : extras) if (x.after.empty()) addExtra(x);
@@ -839,7 +834,7 @@ static std::string jsonLineDetail(NSData* data, size_t pos, const std::string& h
     for (size_t i = 0; i < pos; ++i) if (b[i] == '\n') { ++line; ls = i + 1; }
     size_t le = ls;
     while (le < n && b[le] != '\n' && b[le] != '\r') ++le;
-    size_t from = ls, to = le;   // review43: show at most about 200 characters around the column
+    size_t from = ls, to = le;   // show at most about 200 characters around the column
     if (to - from > 200) { from = pos > 100 ? std::max(ls, pos - 100) : ls; to = std::min(le, from + 200); }
     return head + " Line " + std::to_string(line) + ", column " + std::to_string(pos - ls + 1) + ":\n\n" +
            (from > ls ? "..." : "") + std::string(b + from, to - from) + (to < le ? "..." : "");
@@ -858,7 +853,7 @@ static std::string jsonErrorDetail(NSData* data, NSError* jerr) {
         for (size_t i = 0; i < pos; ++i) if (b[i] == '\n') { ++line; ls = i + 1; }
         size_t le = ls;
         while (le < n && b[le] != '\n' && b[le] != '\r') ++le;
-        size_t from = ls, to = le;   // review43: at most about 200 characters around the column
+        size_t from = ls, to = le;   // at most about 200 characters around the column
         if (to - from > 200) { from = pos > 100 ? std::max(ls, pos - 100) : ls; to = std::min(le, from + 200); }
         out += " The problem is at line " + std::to_string(line) + ", column " + std::to_string(pos - ls + 1) + ":\n\n" +
                (from > ls ? "..." : "") + std::string(b + from, to - from) + (to < le ? "..." : "");
@@ -871,7 +866,6 @@ static std::string jsonErrorDetail(NSData* data, NSError* jerr) {
 }
 
 // Only set by the folder check: files named SCMap... may leave out paramId.
-static bool gAllowMissingParamId = false;
 
 static bool parseJSONFile(NSString* path, std::vector<Entry>& out, std::string& err) {
     NSData* data = [NSData dataWithContentsOfFile:path];
@@ -1089,11 +1083,9 @@ static std::vector<std::string> checkJsonFile(NSString* path) {
     std::string err;
     NSString* fn = path.lastPathComponent;
     bool isSCFile = [fn hasPrefix:@"SCMap"];          // SCMap... files: paramId is not required
-    gAllowMissingParamId = isSCFile;
-    const std::vector<Extra> savedTopExtras = gTopExtras;   // review43: parseJSONFile overwrites it
+    const std::vector<Extra> savedTopExtras = gTopExtras;   // parseJSONFile overwrites it
     bool parsedOk = parseJSONFile(path, es, err);
     gTopExtras = savedTopExtras;
-    gAllowMissingParamId = false;
     if (!parsedOk) { out.push_back(err); return out; }
 
     for (size_t i = 0; i < es.size(); ++i) {
@@ -1457,7 +1449,6 @@ static bool buildEntry(const VST3::Hosting::PluginFactory& factory,
 
     long long running = 0;
     for (auto& p : params) {
-        if (kExcludeMetersFromParameters && p.readOnly) continue;
         Param pr;
         pr.id = running++;
         pr.paramId = (unsigned long long)p.pid;
@@ -1467,8 +1458,6 @@ static bool buildEntry(const VST3::Hosting::PluginFactory& factory,
     }
 
     std::vector<std::string> meterNames;
-    if (kIncludeReadOnlyMeters)
-        for (auto& p : params) if (p.readOnly) meterNames.push_back(p.name);
     if (hasGainReduction) meterNames.push_back(kGainReductionMeterName);
     for (size_t i = 0; i < meterNames.size(); ++i) {
         Meter m;
@@ -1764,7 +1753,7 @@ static NSString* findPluginByName(const std::string& pluginName, const std::stri
     NSString* full = [NSString stringWithUTF8String:pluginName.c_str()];
     if (full.length == 0) return nil;
     NSString* leaf = [full lastPathComponent];
-    if ([leaf isEqualToString:@".."] || [leaf isEqualToString:@"."]) return nil;   // review43
+    if ([leaf isEqualToString:@".."] || [leaf isEqualToString:@"."]) return nil;
     if ([full isAbsolutePath] || [[full pathComponents] containsObject:@".."]) full = leaf;   // never leave the VST3 folder
     NSArray* roots = @[kVst3Folder];
     NSFileManager* fm = [NSFileManager defaultManager];
@@ -2203,8 +2192,9 @@ static NSArray* scListViaProcess(NSString* bundle) {
     if (![t launchAndReturnError:&e]) return nil;
     NSDate* end = [NSDate dateWithTimeIntervalSinceNow:20];
     while (t.isRunning && [end timeIntervalSinceNow] > 0) [NSThread sleepForTimeInterval:0.05];
-    if (t.isRunning) { [t terminate]; return nil; }
+    if (t.isRunning) { [t terminate]; [[NSFileManager defaultManager] removeItemAtPath:out error:nil]; return nil; }
     NSData* data = [NSData dataWithContentsOfFile:out];
+    [[NSFileManager defaultManager] removeItemAtPath:out error:nil];          // a temporary file: it is not left behind
     if (!data) return nil;
     id d = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
     if (![d isKindOfClass:[NSDictionary class]] || ![d[@"ok"] boolValue]) return nil;
@@ -2683,12 +2673,10 @@ static NSImage* scSideIcon(NSString* kind) {
 @property (copy) NSString* shiftName;       // the mapsTo value while Shift is on (nil = none)
 @property (assign) BOOL yellow;             // the Shift button of the panel
 @property (assign) int state;
-@property (assign) BOOL square;
 @property (assign) BOOL small;
 @property (assign) BOOL picked;           // the control that is chosen (its parameter is in the SELECTED card)
 @property (assign) BOOL bare;             // no name line under it (the legend)
 @property (assign) BOOL shiftDot;         // small orange dot: this place also has a Shift function
-@property (assign) BOOL shiftMode;        // Shift is on: the controls show the shift functions
 @property (copy) void (^onClick)(BOOL option);
 @end
 @implementation SCKnobView
@@ -2785,25 +2773,6 @@ static const SCLearnSlot kLearnSlots[] = {
 static bool scEndsWith(const std::string& s, const char* suf) {
     const size_t n = strlen(suf);
     return s.size() >= n && s.compare(s.size() - n, n, suf) == 0;
-}
-// "COMP_Ratio" -> "Ratio", "IN_Low_Cut" -> "Low Cut", "EQ_LMF_Freq" -> "Freq" (band = "LMF"), "EQ_LF_Type" -> "LF Type"
-static std::string scLearnLabel(const std::string& n, std::string& band) {
-    std::vector<std::string> parts;
-    size_t st = 0;
-    while (true) {
-        size_t k = n.find('_', st);
-        if (k == std::string::npos) { parts.push_back(n.substr(st)); break; }
-        parts.push_back(n.substr(st, k - st));
-        st = k + 1;
-    }
-    band.clear();
-    if (parts.size() >= 3 && parts[0] == "EQ") {
-        band = parts[1];
-        return parts[2] == "Type" ? parts[1] + " Type" : parts[2];
-    }
-    std::string out;
-    for (size_t i = parts.size() > 1 ? 1 : 0; i < parts.size(); ++i) { if (!out.empty()) out += " "; out += parts[i]; }
-    return out;
 }
 
 @interface SCListTable : NSTableView
@@ -2938,7 +2907,6 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     std::string _extPluginId;
     GuiSession* _gui;                 // the live plugin instance behind the GUI window (nullptr = no GUI open)
     NSWindow* _guiWindow;
-    NSView* _guiHost;
     BOOL _guiEditPending;             // a value was changed in the plugin GUI and is not yet an undo step
     BOOL _guiInResize;
     BOOL _guiFlushScheduled;          // a table refresh after a GUI change is already planned
@@ -2950,7 +2918,6 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     BOOL _dragChanged;
     BOOL _lastIdDragChanged;
     std::string _baseKey;             // stateKey of the state that is shown
-    NSTextField* _helpLabel;          // help line at the top
     NSButton* _helpBtn;               // "?" switches the help line on/off
     NSMapTable* _helpTexts;           // view -> help text
     BOOL _helpOn;
@@ -3396,11 +3363,6 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     cKnob.width = 150;
     cKnob.minWidth = 130;
     cKnob.resizingMask = NSTableColumnUserResizingMask;
-    NSPopUpButtonCell* pop = [[NSPopUpButtonCell alloc] initTextCell:@"" pullsDown:NO];
-    pop.controlSize = NSControlSizeSmall;
-    pop.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
-    [pop addItemsWithTitles:knobMenuTitles()];
-    pop.editable = YES;
     cKnob.editable = NO;                                         // chosen in the SELECTED card
 
     NSTableColumn* cSet = [[NSTableColumn alloc] initWithIdentifier:@"setValueForDisplay"];
@@ -5329,7 +5291,7 @@ static NSWindow* sAboutWindow = nil;
         NSString* bp = [backupRoot stringByAppendingPathComponent:rel];
         [fm createDirectoryAtPath:[bp stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
         [fm removeItemAtPath:bp error:nil];
-        if (![fm copyItemAtPath:path toPath:bp error:nil]) { [failed addObject:rel]; continue; }   // review43: no backup, no change
+        if (![fm copyItemAtPath:path toPath:bp error:nil]) { [failed addObject:rel]; continue; }   // no backup, no change
         NSError* werr = nil;
         if (![nt writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&werr]) { [failed addObject:rel]; continue; }
         removedTotal += n;
@@ -5802,7 +5764,7 @@ static NSWindow* sAboutWindow = nil;
             NSString* bp = [backupRoot stringByAppendingPathComponent:rel];
             [fm createDirectoryAtPath:[bp stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:nil];
             [fm removeItemAtPath:bp error:nil];
-            if (![fm copyItemAtPath:path toPath:bp error:nil]) {   // review43: no backup, no change
+            if (![fm copyItemAtPath:path toPath:bp error:nil]) {   // no backup, no change
                 note = @"A backup copy could not be made, so the file was not changed.\n\n";
                 continue;
             }
@@ -5903,13 +5865,6 @@ static NSWindow* sAboutWindow = nil;
     _helpBtn.autoresizingMask = NSViewMinYMargin;
     _helpBtn.hidden = YES;                                       // the help switch is in Settings now
     [c addSubview:_helpBtn];
-    _helpLabel = [NSTextField wrappingLabelWithString:@""];          // lives in the toolbar's status field (layoutStatusBox)
-    _helpLabel.font = [NSFont systemFontOfSize:11];
-    _helpLabel.textColor = SC_SECOND;
-    _helpLabel.alignment = NSTextAlignmentCenter;
-    _helpLabel.selectable = NO;
-    _helpLabel.maximumNumberOfLines = 2;
-    _helpLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [self setHelpText:_helpOn ? kHelpDefault : @""];
 
     void (^reg)(id, NSString*) = ^(id v, NSString* t) { if (v) [self->_helpTexts setObject:t forKey:v]; };
@@ -6004,7 +5959,7 @@ static NSWindow* sAboutWindow = nil;
     if (sender != _window) return YES;
     if (![self confirmQuitWithUnsaved]) return NO;
     _quitConfirmed = YES;                                       // do not ask twice
-    dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });   // review43: also closes the GUI / About windows
+    dispatch_async(dispatch_get_main_queue(), ^{ [NSApp terminate:nil]; });   // also closes the GUI / About windows
     return YES;
 }
 
@@ -6556,7 +6511,7 @@ static NSWindow* sAboutWindow = nil;
         const NSModalResponse r = [a runModal];
         if (r == NSAlertThirdButtonReturn) return;
         if (r == NSAlertFirstButtonReturn) {
-            if ([self refuseSoftubeFile]) return;   // review43
+            if ([self refuseSoftubeFile]) return;
             if (![self ensureGuiPlugin]) return;
             Entry pe;
             std::string err;
@@ -6964,7 +6919,6 @@ static NSWindow* sAboutWindow = nil;
     NSMutableString* okText = [NSMutableString string];
     NSMutableString* badText = [NSMutableString string];
     size_t nBad = 0;
-    NSInteger firstMap = -1;
     for (size_t ei = 0; ei < _entries.size(); ++ei) {
         const Entry& e = _entries[ei];
         if (e.pluginId != pid) continue;
@@ -6988,7 +6942,6 @@ static NSWindow* sAboutWindow = nil;
                 [badText appendFormat:@"%@id %lld, paramId %llu \"%s\": the paramId is used by more than one parameter in this map - not touched\n", mapPrefix, p.id, p.paramId, p.name.c_str()];
                 continue;
             }
-            if (firstMap < 0) firstMap = (NSInteger)ei;
             NSMutableArray<NSString*>* parts = [NSMutableArray array];
             if (idDiff) [parts addObject:[NSString stringWithFormat:@"id %lld -> %lld", p.id, c->id]];
             if (nameDiff) [parts addObject:[NSString stringWithFormat:@"name \"%s\" -> \"%s\"", p.name.c_str(), c->name.c_str()]];
@@ -7333,7 +7286,6 @@ static NSWindow* sAboutWindow = nil;
                [_pluginPath.lastPathComponent stringByDeletingPathExtension]];
     _gui = s;
     _guiWindow = w;
-    _guiHost = host;
 
     s->view->setFrame(s->handler);
     if (s->view->attached((__bridge void*)host, Steinberg::kPlatformTypeNSView) != Steinberg::kResultOk) {
@@ -7375,7 +7327,6 @@ static NSWindow* sAboutWindow = nil;
     NSWindow* w = _guiWindow;
     _gui = nullptr;
     _guiWindow = nil;
-    _guiHost = nil;
     if (w) w.delegate = nil;
     if (s) guiCloseSession(s);
     if (w && closeWindow) [w close];
@@ -7472,7 +7423,7 @@ static NSWindow* sAboutWindow = nil;
     const std::vector<std::string>& items = mapsToItems(type);
     auto has = [&](const std::string& n) { for (const std::string& q : items) if (q == n) return true; return false; };
 
-    struct Placed { std::string name, shift, label; double col, level; bool button; };
+    struct Placed { std::string name, shift; double col, level; bool button; };
     std::vector<Placed> placed;
     double extra = 0;                                            // a control without a place on the grid gets a row of its own at the bottom
     for (const std::string& n : items) {
@@ -7483,8 +7434,6 @@ static NSWindow* sAboutWindow = nil;
         pl.name = n;
         pl.shift = has(n + "_Shift") ? n + "_Shift" : "";
         if (n == "SHAPE_Gate" && has("SHAPE_HardGate")) pl.shift = "SHAPE_HardGate";
-        std::string band;
-        pl.label = scLearnLabel(n, band);
         bool found = false;
         for (const SCLearnSlot& sl : kLearnSlots)
             if (n == sl.name) { pl.col = sl.col; pl.level = sl.level; pl.button = sl.button; found = true; break; }
@@ -7626,7 +7575,6 @@ static NSWindow* sAboutWindow = nil;
     if (!_ctlGrid || _entries.empty()) return;
     for (SCKnobView* k in _learnButtons) {
         NSString* act = _learnShift ? k.shiftName : k.name;               // with Shift on, the same place is the shift function
-        k.shiftMode = _learnShift;
         BOOL shiftUsed = NO;                                              // the orange dot: only when the Shift function of this place has a parameter
         if (!_learnShift && k.shiftName.length) {
             const std::string sn = toStd(k.shiftName);
@@ -9139,7 +9087,7 @@ static NSWindow* sAboutWindow = nil;
         NSString* oldText = [NSString stringWithContentsOfFile:target encoding:NSUTF8StringEncoding error:nil];
         NSString* newText = [NSString stringWithUTF8String:text.c_str()];
         const BOOL existsOnDisk = [[NSFileManager defaultManager] fileExistsAtPath:target];
-        if (existsOnDisk && !(oldText && [oldText isEqualToString:newText])) scBackupFile(target);   // review43: also when the old file is not UTF-8
+        if (existsOnDisk && !(oldText && [oldText isEqualToString:newText])) scBackupFile(target);   // also when the old file is not UTF-8
     }
     NSError* werr = nil;
     BOOL ok = [[NSString stringWithUTF8String:text.c_str()] writeToFile:target
