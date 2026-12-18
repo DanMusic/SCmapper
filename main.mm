@@ -2900,6 +2900,9 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSString* _vendorMaps;         // the vendor chosen in the maps list (kept while the app runs)
     NSString* _vendorPlugs;        // the vendor chosen in the installed-plugins list
     NSString* _pickedPluginName;   // the plugin chosen in the Plugins list (highlighted while it is open)
+    __weak NSTextField* _escField; // the text field that is being edited, and what it said before the first key (Esc puts it back)
+    NSString* _escOriginal;
+    BOOL _escCancelling;           // Esc is putting the old text back: the field's action must not run
     NSMutableArray* _learnButtons;      // the SCKnobView controls of the page
     BOOL _learnShift;                   // Shift is on: the controls are the _Shift ones (same places on the hardware)
     SCKnobView* _learnShiftBtn;         // the Shift button of the page
@@ -3806,6 +3809,12 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     lbox.autoresizingMask = NSViewHeightSizable;
     [panel addSubview:lbox positioned:NSWindowBelow relativeTo:nil];
 
+    {   // Tab goes through the right column from top to bottom: the SELECTED card, then the MAP card (and round again)
+        NSMutableArray<NSView*>* chain = [NSMutableArray arrayWithArray:_selControls];
+        NSView* mapFields[7] = { _mapNameField, _lastIdField, _mapTypePopup, _displayNameField, _shortNameField, _autoMakeupPopup, _collectionIdField };
+        for (int mi = 0; mi < 7; ++mi) if (mapFields[mi]) [chain addObject:mapFields[mi]];
+        for (NSUInteger i = 0; i < chain.count; ++i) chain[i].nextKeyView = chain[(i + 1) % chain.count];
+    }
     [self layoutRightHost];
     [self updatePluginHelp];
     _openJsonBtn.hidden = YES;                                  // Open JSON... now lives in the left panel
@@ -3957,6 +3966,29 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
             return ev;
         }];
     }
+    {   // keyboard: remember what a field said before the first key (for Esc); Return leaves the field
+        __weak AppDelegate* wsk = self;
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent*(NSEvent* ev) {
+            AppDelegate* d = wsk;
+            if (!d || ev.window != d->_window) return ev;
+            NSResponder* fr = d->_window.firstResponder;
+            if (![fr isKindOfClass:[NSTextView class]] || ![(NSTextView*)fr isFieldEditor]) return ev;
+            NSTextView* fe = (NSTextView*)fr;
+            NSTextField* f = [fe.delegate isKindOfClass:[NSTextField class]] ? (NSTextField*)fe.delegate : nil;
+            if (!f) return ev;                                                         // a cell in a table: the table does Esc and Return itself
+            if (f != d->_escField) { d->_escField = f; d->_escOriginal = [fe.string copy]; }
+            const BOOL ret = (ev.keyCode == 36 || ev.keyCode == 76) && !(ev.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagOption | NSEventModifierFlagControl));
+            if (ret) dispatch_async(dispatch_get_main_queue(), ^{                      // after the field has sent its action
+                NSResponder* now = d->_window.firstResponder;
+                if ([now isKindOfClass:[NSTextView class]] && [(NSTextView*)now isFieldEditor] && ((NSTextView*)now).delegate == f) [d->_window makeFirstResponder:nil];
+            });
+            return ev;
+        }];
+        [[NSNotificationCenter defaultCenter] addObserverForName:NSControlTextDidEndEditingNotification object:nil queue:nil usingBlock:^(NSNotification* n) {
+            AppDelegate* d = wsk;
+            if (d && n.object == d->_escField) d->_escField = nil;
+        }];
+    }
     [self applyPage];
     [_window center];
 }
@@ -3986,6 +4018,17 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_window makeFirstResponder:nil];
     [self applyZoom];
     [self updateZoomField];
+}
+
+// View > Zoom In / Zoom Out (steps of 10 %) / Actual Size (100 %): the same as typing the number in Settings.
+- (void)zoomStep:(NSMenuItem*)sender {
+    if (!_setZoomField || !_zoomView || _zoomDesign.width <= 0) return;
+    const double cur = MIN(_window.contentView.bounds.size.width / _zoomDesign.width, _window.contentView.bounds.size.height / _zoomDesign.height) * 100.0;
+    double pct = 100;
+    if (sender.tag > 0) pct = (floor((cur + 0.5) / 10.0) + 1) * 10.0;
+    else if (sender.tag < 0) pct = (ceil((cur - 0.5) / 10.0) - 1) * 10.0;
+    _setZoomField.integerValue = (NSInteger)pct;
+    [self settingsZoomChanged:_setZoomField];                    // keeps within 60 % and the screen
 }
 
 - (void)applyZoom {
@@ -4129,6 +4172,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
                 if (!sug.length) return;
                 f.stringValue = sug;
                 [f selectText:nil];
+                d->_escField = f; d->_escOriginal = @"";                 // Esc takes the suggestion away again
             };
             ctl = ff;
         } else {
@@ -4352,6 +4396,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
 
 // A field of the SELECTED card was changed: the same code as a cell edit in the old table.
 - (void)selChanged:(id)sender {
+    if (_escCancelling) return;
     const NSInteger i = ((NSControl*)sender).tag;
     if (i < 0 || i > 7) return;
     if (i == 0 && _viewMode == 1) { [self ctlParameterChosen:((NSPopUpButton*)sender).indexOfSelectedItem]; return; }
@@ -7765,6 +7810,16 @@ static NSWindow* sAboutWindow = nil;
 
 // Esc anywhere in the window: clear the search and show all rows again
 - (void)cancelOperation:(id)sender {
+    NSResponder* fr = _window.firstResponder;
+    if ([fr isKindOfClass:[NSTextView class]] && [(NSTextView*)fr isFieldEditor]) {      // Esc in a field: the typed text is undone and the field is left
+        NSTextField* f = [((NSTextView*)fr).delegate isKindOfClass:[NSTextField class]] ? (NSTextField*)((NSTextView*)fr).delegate : nil;
+        _escCancelling = YES;
+        if (f && f == _escField && _escOriginal) f.stringValue = _escOriginal;
+        _escField = nil;
+        [_window makeFirstResponder:nil];
+        _escCancelling = NO;
+        return;
+    }
     if (_filterField.stringValue.length == 0) return;
     _filterField.stringValue = @"";
     [self filterChanged:nil];
@@ -9045,6 +9100,13 @@ int main(int argc, const char* argv[]) {
         miGui.target = d;
         NSMenuItem* miHelp = [viewMenu addItemWithTitle:@"Show/Hide Help Line" action:@selector(menuHelpToggle:) keyEquivalent:@"/"];
         miHelp.target = d;
+        [viewMenu addItem:[NSMenuItem separatorItem]];
+        NSMenuItem* miZoomIn = [viewMenu addItemWithTitle:@"Zoom In" action:@selector(zoomStep:) keyEquivalent:@"+"];
+        miZoomIn.tag = 1; miZoomIn.target = d;
+        NSMenuItem* miZoomOut = [viewMenu addItemWithTitle:@"Zoom Out" action:@selector(zoomStep:) keyEquivalent:@"-"];
+        miZoomOut.tag = -1; miZoomOut.target = d;
+        NSMenuItem* miZoom100 = [viewMenu addItemWithTitle:@"Actual Size" action:@selector(zoomStep:) keyEquivalent:@"0"];
+        miZoom100.tag = 0; miZoom100.target = d;
         [viewMenu addItem:[NSMenuItem separatorItem]];
         NSMenuItem* miAppearance = [viewMenu addItemWithTitle:@"Appearance" action:nil keyEquivalent:@""];
         NSMenu* appearanceMenu = [[NSMenu alloc] initWithTitle:@"Appearance"];

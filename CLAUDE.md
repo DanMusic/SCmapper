@@ -10,12 +10,12 @@ Read the user's rules in the Claude Project "Music" first. Everything inside the
 - Public repo: https://github.com/Danmusic/SCmapper (branch main). Full old history is local on branch master.
 
 ## Still open (18/12 afternoon)
-- Keyboard part of the field rule: Tab order and Esc to undo a field (the click part is done).
+- (done 18/12, apply_keys105) Keyboard part of the field rule.
 - Go through ALL help texts (see below).
 - LICENSE is the plain MIT text on purpose: extra text after it can make GitHub show "Other" instead of "MIT". Dan's rule says the licence mentions the trademarks; ask him whether he still wants the lines in LICENSE (they are in THIRD_PARTY_NOTICES, which is in the zip, and in README, READ ME FIRST, About).
 - Guide: rewrite in the same form as the other two guides, retake the screenshots (sidebar, toolbar, Parameters, Controls, right cards, Settings incl. Window size and Check map files, About), no web fonts: the current guide loads Inter from fonts.googleapis.com (sends a request to Google when the guide is opened; use system fonts), add the trademark lines and the not-affiliated sentence in the final form.
 - New app icon (white tile like the other two apps, same equaliser bars).
-- Optional: Cmd+ / Cmd- zoom, a Save As button.
+- Save As stays menu-only (Dan, 18/12: it does not need a button). Zoom shortcuts are done (View menu).
 - Release only when Dan asks (version 1.1.0, zip, tag, GitHub Release).
 
 ## UI redesign (Dan, 17/12 - designed on a canvas "SCmapper redesign"; coded 17-18/12, the notes are kept for the reasons)
@@ -51,7 +51,7 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
   (sometimes it is saved and sometimes not, and the field does not always let go of its selection). Make one rule: it is saved
   when the field loses focus or Return is pressed, to the parameter/map that was being edited (not the one clicked next), and
   the focus ring goes away.
-- Zoom: DONE 18/12 (Settings > Window size, remembered; the window scales like a zoom). Optional later: Cmd+ / Cmd- shortcuts.
+- Zoom: DONE 18/12 (Settings > Window size, remembered; the window scales like a zoom). View > Zoom In / Zoom Out / Actual Size (Cmd + / - / 0) in steps of 10 %.
 - Speed: DONE 18/12 (measured: it was loading the plugin for the default values, not the redesign; see Important lessons).
 
 ## Dan's plan, 18/12 morning (one thing at a time, in this order; then continue with the older steps)
@@ -75,6 +75,7 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 - Go through ALL help texts and make them more effective (shorter, clearer; what it does and what to do). Several are very long. Decide the field's width first.
 
 ## Important lessons
+- Keyboard in fields (Dan, 18/12): Esc in a text field puts back what it said before the first key and leaves the field (the field's action does not run: _escCancelling); Return runs the action and then leaves the field (focus ring gone); Tab goes through the right column in one loop: SELECTED card fields from top to bottom, then the MAP card (mapName, last id, mapType, displayName, displayNameShort, autoMakeup, collectionId), then round again (Tab does not leave the column; click elsewhere to leave). The old text is taken by a key-down monitor before the first key (not from NSControlTextDidBeginEditing: it is not certain that the text is unchanged then). Table cells are left to the table (it does Esc and Return itself). View > Zoom In / Zoom Out / Actual Size (Cmd + / - / 0) use the same code as the Settings zoom field. This replaces the "keyboard part still open" remark in the Field focus lesson below.
 - Save of a new map (Dan, 18/12): the FIRST save of a map that came from a plugin (_filePath was nil) switches the list from Plugins to Maps (setPluginMode:NO), where the saved map is highlighted. It only happens when the list shows Plugins, and never for later saves or for Save As of an open map. It is safe against wrong clicks because the user has just pressed Save himself (ignoreBefore is set like for other page changes).
 - After choosing a plugin (Dan, 18/12): the list stays on Plugins (setPluginMode:NO is no longer called), the open plugin is highlighted (matched on _pluginPath and _pickedPluginName; a map opened from a file clears _pluginPath, so the highlight goes), and the status line adds "N maps already exist for this plugin (see Maps)" when the map folder holds maps with that plugin id (old maps without a pluginId are not counted; the tick in the list still covers them). Reason: the jump to Maps made it easy to click an existing map by mistake. Tried and dropped: going to Maps with the list filtered to this plugin (more work, still a jump).
 - Check report (Dan, 18/12): the report lists only the files WITH problems; the first line still says how many files were checked and how many were fine. The long list of good files is gone (with 200 maps it hid the problems). When nothing is wrong the result is a plain message without the big text box and without "Copy list".

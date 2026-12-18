@@ -11,6 +11,9 @@ SCmapper release notes
   with Maps, Plugins, Settings and Guide. "Load plugin..." is now Plugins in the sidebar.
 - The whole window scales like a zoom: drag it to any size, or type a percentage in Settings > Window size (60 % up to
   the screen). The size is remembered.
+  View > Zoom In, Zoom Out and Actual Size (Cmd+, Cmd- and Cmd 0) change it in steps of 10 %.
+- Text fields: Esc puts back what you typed and leaves the field, Return keeps it and leaves the field, and Tab goes through
+  the fields of the right-hand cards from top to bottom.
 - Controls | Parameters: the middle of the editor has a switch. Controls shows the Console 1 controls of the map's mapType
   like the hardware: click a control and choose its parameter, or press Learn and move the control in the plugin.
   Parameters is the table (id, name, value, displayName, mapsTo); value, displayName and mapsTo can be edited in it.
