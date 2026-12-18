@@ -3371,7 +3371,8 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _mapsToCell.menu.autoenablesItems = NO;
     _mapsToCell.editable = YES;
     _mapsToCellType = -2;                      // the menu is built the first time it is needed
-    cMaps.editable = NO;                                         // chosen in the SELECTED card (_mapsToCell only keeps the menu)
+    cMaps.dataCell = _mapsToCell;
+    cMaps.editable = YES;
 
     _table.rowHeight = 22;
     _table.style = NSTableViewStyleFullWidth;        // no extra side padding
@@ -3379,16 +3380,17 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     [_table addTableColumn:cId];
     [_table addTableColumn:cName];
-    [_table addTableColumn:cMaps];
-    [_table addTableColumn:cDisp];
     [_table addTableColumn:cValue];
+    [_table addTableColumn:cDisp];
+    [_table addTableColumn:cMaps];
     [_table addTableColumn:cMin];
     [_table addTableColumn:cMax];
     [_table addTableColumn:cKnob];
     [_table addTableColumn:cGuiQ];
     [_table addTableColumn:cPType];
     [_table addTableColumn:cSet];
-    cSet.hidden = YES; cGuiQ.hidden = YES; cPType.hidden = YES;   // these are only in the SELECTED card
+    cMin.hidden = YES; cMax.hidden = YES; cKnob.hidden = YES;      // the table shows id, name, value, displayName and mapsTo;
+    cSet.hidden = YES; cGuiQ.hidden = YES; cPType.hidden = YES;    // the rest is only in the SELECTED card
     _table.dataSource = self;
     _table.delegate = self;
     _table.target = self;
@@ -7385,7 +7387,6 @@ static NSWindow* sAboutWindow = nil;
 }
 
 - (BOOL)dragCanStartRow:(NSInteger)row column:(NSInteger)col {
-    return NO;                                                   // a value is dragged in the SELECTED card now
     if (_entries.empty() || col < 0 || col >= (NSInteger)_table.tableColumns.count) return NO;
     if (![_table.tableColumns[(NSUInteger)col].identifier isEqualToString:@"value"]) return NO;
     return paramAtRow(_entries[_cur], [self realRow:row]) != nullptr;
@@ -7680,7 +7681,6 @@ static NSWindow* sAboutWindow = nil;
 
 // One click anywhere in a text cell starts editing it (not only a click on the text itself)
 - (void)tableClicked:(id)sender {
-    return;                                                      // the table is only for choosing a row; the SELECTED card edits
     NSInteger row = _table.clickedRow, colIdx = _table.clickedColumn;
     if (row < 0 || colIdx < 0 || colIdx >= (NSInteger)_table.tableColumns.count) return;
     NSString* ident = _table.tableColumns[(NSUInteger)colIdx].identifier;
@@ -7703,7 +7703,6 @@ static NSWindow* sAboutWindow = nil;
 - (BOOL)tableView:(NSTableView*)tv shouldEditTableColumn:(NSTableColumn*)col row:(NSInteger)row {
     if (tv == _meterTable)
         return [self metersEditable] && ([col.identifier isEqualToString:@"mCheck"] || [col.identifier isEqualToString:@"mName"]);
-    return NO;                                                   // the parameter table is only for choosing a row; the SELECTED card edits
     NSString* colId = col.identifier;
     row = [self realRow:row];
     if (!_entries.empty() && isFakeRow(_entries[_cur], row) &&      // FakeThreshold row: only value/minValue/maxValue can be changed
@@ -7732,7 +7731,11 @@ static NSWindow* sAboutWindow = nil;
 
 - (NSCell*)tableView:(NSTableView*)tv dataCellForTableColumn:(NSTableColumn*)col row:(NSInteger)row {
     if (!col) return nil;
-    if ([col.identifier isEqualToString:@"mapsTo"] && !_entries.empty()) [self rebuildMapsToMenu];
+    if ([col.identifier isEqualToString:@"mapsTo"] && !_entries.empty()) {
+        [self rebuildMapsToMenu];
+        [self refreshMapsToStrikesForRow:[self realRow:row]];
+        return _mapsToCell;
+    }
     return [col dataCellForRow:row];
 }
 
@@ -7757,7 +7760,13 @@ static NSWindow* sAboutWindow = nil;
         NSString* s = [NSString stringWithUTF8String:p.name.c_str()];
         return s ? s : @"";
     }
-    if ([ident isEqualToString:@"mapsTo"]) return [NSString stringWithUTF8String:p.mapsTo.c_str()] ?: @"";
+    if ([ident isEqualToString:@"mapsTo"]) {
+        if (p.mapsTo.empty()) return @0;
+        const std::vector<std::string>& items = mapsToItems([self currentMapTypeIndex]);
+        for (size_t k = 0; k < items.size(); ++k)
+            if (items[k] == p.mapsTo) return @((NSInteger)k + 1);
+        return @0;   // not in the list (kept in the file until the user changes it)
+    }
     if ([ident isEqualToString:@"displayName"]) {
         NSString* s = [NSString stringWithUTF8String:p.displayName.c_str()];
         return s ? s : @"";
@@ -7776,7 +7785,11 @@ static NSWindow* sAboutWindow = nil;
             if (p.setValueForDisplay == kSetValueForDisplayValues[i]) return @(i + 1);
         return p.setValueForDisplay.empty() ? @0 : @(kSetValueForDisplayCount + 2);   // blank, or the extra item with an own / wrong value
     }
-    if ([ident isEqualToString:@"knobMode"]) return [NSString stringWithUTF8String:p.knobMode.c_str()] ?: @"";
+    if ([ident isEqualToString:@"knobMode"]) {
+        for (NSInteger i = 0; i < kKnobModeCount; ++i)
+            if (p.knobMode == kKnobModes[i]) return @(i + 1);
+        return @0;   // blank (also used for an unknown mode in a loaded file, which is kept until changed)
+    }
     if (p.missValue) return @"";
     return [NSString stringWithUTF8String:num(p.value).c_str()];
 }

@@ -58,7 +58,7 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 5. (DONE, apply_head69) Top box of the middle area: show displayName; below it "Vendor - the plugin name as people see it in their DAW" (NOT the .vst3 file name in brackets); the vendor for both Maps and Plugins.
 6. (DONE, apply_tabs72) Map tabs in their own box (clearly apart from Controls/Parameters) with Copy/Paste at the right end of that box.
 7. (DONE, apply_tabs72) Lower box in the middle: Controls | Parameters at the far right, then the search field. The two buttons are NOT blue: the chosen one is only a lighter shade (the blue tab above is enough).
-8. Parameters table: columns id, name, value, displayName, mapsTo only (the rest is in the card). value, displayName and mapsTo MUST be editable in the table
+8. (DONE, apply_ptable74; widths/font later) Parameters table: columns id, name, value, displayName, mapsTo only (the rest is in the card). value, displayName and mapsTo MUST be editable in the table
    (reverses the choose-only decision of 17/12: direct editing makes making maps faster). Widths later, after the new font size.
 9. Controls design: after Parameters' width and the right side's height are fixed; use the C1 MIDI "Plugin maps" page (picture 3) as inspiration.
 10. Right cards inherit the new text size; decide the window height from them; the meters list may scroll (a few rows visible is fine). Bring back the mapName field in the top card
@@ -68,6 +68,7 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 - Go through ALL help texts and make them more effective (shorter, clearer; what it does and what to do). Several are very long. Decide the field's width first.
 
 ## Important lessons
+- Parameters table (Dan, 18/12): shows id, name, value, displayName, mapsTo; value, displayName and mapsTo are edited directly in the table again (click a cell; mapsTo is a pop-up; a value can be dragged), and also in the SELECTED card. The choose-only table of 17/12 was a mistake: direct editing makes making maps faster.
 - Redesign step 2 (17/12): toolbar + sidebar + Settings page coded (patches/apply_chrome47.py). The old editor is still laid out in
   logical units and drawn scaled (uniformly, centred) in the area right of the sidebar; toolbar/sidebar/Settings are real layout.
   The old top bar buttons moved into the toolbar; filter field and ? are still in the old layout until step 3. Not compiled by Claude.
