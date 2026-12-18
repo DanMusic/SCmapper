@@ -3286,30 +3286,33 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     cId.title = @"id";
     cId.width = 50;
     cId.minWidth = 50;
-    cId.resizingMask = NSTableColumnUserResizingMask;
+    cId.maxWidth = 50;
+    cId.resizingMask = (NSTableColumnResizingOptions)0;
     cId.editable = NO;
     [(NSCell*)cId.dataCell setEditable:NO];
 
     NSTableColumn* cName = [[NSTableColumn alloc] initWithIdentifier:@"name"];
     cName.title = @"name";
-    cName.width = 150;
+    cName.width = 286;
     cName.minWidth = 100;
-    cName.resizingMask = NSTableColumnAutoresizingMask | NSTableColumnUserResizingMask;
+    cName.resizingMask = NSTableColumnAutoresizingMask;            // the only column that follows the width of the box
     cName.editable = NO;
     [(NSCell*)cName.dataCell setEditable:NO];
 
     NSTableColumn* cValue = [[NSTableColumn alloc] initWithIdentifier:@"value"];
     cValue.title = @"value";
-    cValue.width = 80;
-    cValue.minWidth = 80;
-    cValue.resizingMask = NSTableColumnUserResizingMask;
+    cValue.width = 90;
+    cValue.minWidth = 90;
+    cValue.maxWidth = 90;
+    cValue.resizingMask = (NSTableColumnResizingOptions)0;
     cValue.editable = YES;
     [(NSCell*)cValue.dataCell setEditable:YES];
 
     NSTableColumn* cDisp = [[NSTableColumn alloc] initWithIdentifier:@"displayName"];
     cDisp.title = @"displayName";
-    cDisp.width = 110;
-    cDisp.minWidth = 90;
+    cDisp.width = 160;
+    cDisp.minWidth = 160;
+    cDisp.maxWidth = 160;
     cDisp.resizingMask = NSTableColumnUserResizingMask;
     cDisp.editable = YES;
     [(NSCell*)cDisp.dataCell setEditable:YES];
@@ -3373,12 +3376,13 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     NSTableColumn* cMaps = [[NSTableColumn alloc] initWithIdentifier:@"mapsTo"];
     cMaps.title = @"mapsTo";
-    cMaps.width = 190;
-    cMaps.minWidth = 150;
-    cMaps.resizingMask = NSTableColumnUserResizingMask;
+    cMaps.width = 250;
+    cMaps.minWidth = 250;
+    cMaps.maxWidth = 250;
+    cMaps.resizingMask = (NSTableColumnResizingOptions)0;
     _mapsToCell = [[NSPopUpButtonCell alloc] initTextCell:@"" pullsDown:NO];
     _mapsToCell.controlSize = NSControlSizeSmall;
-    _mapsToCell.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    _mapsToCell.font = [NSFont systemFontOfSize:12];
     _mapsToCell.menu.autoenablesItems = NO;
     _mapsToCell.editable = YES;
     _mapsToCellType = -2;                      // the menu is built the first time it is needed
