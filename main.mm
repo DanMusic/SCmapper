@@ -2942,7 +2942,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
-    const CGFloat W = 1300, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
+    const CGFloat W = 1294, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                           styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                      NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
@@ -3281,6 +3281,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     _table.selectionHighlightStyle = NSTableViewSelectionHighlightStyleNone;
     _table.focusRingType = NSFocusRingTypeNone;
     scroll.focusRingType = NSFocusRingTypeNone;
+    scroll.scrollerStyle = NSScrollerStyleOverlay;                 // a scroll bar never takes width from the fixed columns
 
     NSTableColumn* cId = [[NSTableColumn alloc] initWithIdentifier:@"id"];
     cId.title = @"id";
