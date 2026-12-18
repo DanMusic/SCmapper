@@ -3872,13 +3872,16 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _zoomView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, _zoomDesign.width, _zoomDesign.height)];
     _zoomView.autoresizesSubviews = NO;
     for (NSView* v in [c.subviews copy]) { [v removeFromSuperview]; [_zoomView addSubview:v]; }
+    SCFillView* zoomBg = [[SCFillView alloc] initWithFrame:c.bounds];          // what the zoomed content does not cover has the toolbar colour
+    zoomBg.fillColor = SC_BG;
+    zoomBg.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [c addSubview:zoomBg];
     [c addSubview:_zoomView];
-    c.autoresizesSubviews = NO;
+    c.autoresizesSubviews = YES;                                           // (only the background follows: the zoom view has no mask and is placed by applyZoom)
     const double savedK = [[NSUserDefaults standardUserDefaults] doubleForKey:@"zoomK"];               // the zoom of the last time
     const CGFloat maxK0 = MIN(vis.size.width / _zoomDesign.width, vis.size.height / _zoomDesign.height);
     const CGFloat k0 = savedK > 0 ? (CGFloat)MIN((double)maxK0, savedK)
                                   : MIN(1.0, MIN(vis.size.width / _zoomDesign.width, (vis.size.height - 30) / _zoomDesign.height));   // a small screen: start smaller
-    _window.contentAspectRatio = _zoomDesign;
     _window.contentMinSize = NSMakeSize(_zoomDesign.width * MIN(kMinZoom, k0), _zoomDesign.height * MIN(kMinZoom, k0));
     [_window setContentSize:NSMakeSize(_zoomDesign.width * k0, _zoomDesign.height * k0)];
     [self applyZoom];
@@ -3891,7 +3894,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 - (void)updateZoomField {
     if (!_setZoomField || !_zoomView || _zoomDesign.width <= 0) return;
     if (_setZoomField.currentEditor) return;                               // do not change what is being typed
-    _setZoomField.integerValue = (NSInteger)llround(_window.contentView.bounds.size.width / _zoomDesign.width * 100.0);
+    _setZoomField.integerValue = (NSInteger)llround(MIN(_window.contentView.bounds.size.width / _zoomDesign.width, _window.contentView.bounds.size.height / _zoomDesign.height) * 100.0);
 }
 
 // Settings: the zoom is typed. The window gets that size (within kMinZoom and the screen), keeping its top left corner.
