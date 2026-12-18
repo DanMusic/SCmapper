@@ -2870,6 +2870,8 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSMapTable* _helpTexts;           // view -> help text
     BOOL _helpOn;
     NSString* _helpLast;
+    NSString* _statusMsg;             // the last status message
+    BOOL _statusActive;               // a status message is shown instead of the help text
     id _helpMonitor;
     NSButton* _restoreBtn;            // "Restore from backup..." under Save
     BOOL _quitConfirmed;              // the user has already chosen "Quit without saving" when the window was closed
@@ -2941,7 +2943,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     dropView.onHover = ^(BOOL on) {
         AppDelegate* ss = wself;
         if (!ss) return;
-        if (on) { ss->_dropPrevStatus = ss->_status.stringValue; [ss setStatusText:@"Release to open the .json file."]; }
+        if (on) { ss->_dropPrevStatus = ss->_statusMsg; [ss setStatusText:@"Release to open the .json file."]; }
         else if (ss->_dropPrevStatus) { [ss setStatusText:ss->_dropPrevStatus]; ss->_dropPrevStatus = nil; }
     };
     _window.contentView = dropView;
@@ -3506,29 +3508,22 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 static NSString* const kHelpDefault = @"Move the mouse over a button, a field or a table column to see what it does. You can turn this help off in Settings.";
 
 - (void)setHelpText:(NSString*)t {
-    if (!_helpLabel) return;
     if (t == nil || !_helpOn) t = @"";
     if ([t isEqualToString:_helpLast]) return;
     _helpLast = t;
-    _helpLabel.stringValue = t;
-    [self layoutStatusBox];
+    if (_statusActive && t.length && ![t isEqualToString:kHelpDefault]) _statusActive = NO;       // a new target with its own help wins
+    [self updateStatusField];
 }
 
-// The toolbar's field: the status on the top line and, when help is on, the help text under it (two lines at most).
+// The toolbar's field: one text, 13 pt, up to two lines, in the middle of the box.
 - (void)layoutStatusBox {
     if (!_statusBox) return;
-    if (_helpLabel && _helpLabel.superview != _statusBox) [_statusBox addSubview:_helpLabel];
-    const CGFloat w = _statusBox.bounds.size.width, h = _statusBox.bounds.size.height;
-    const BOOL hasHelp = _helpOn && _helpLabel.stringValue.length > 0;
-    _helpLabel.hidden = !hasHelp;
-    if (!hasHelp) { _status.frame = NSMakeRect(12, floor((h - 16) / 2), MAX(10.0, w - 24), 16); return; }
-    const NSRect r = [_helpLabel.stringValue boundingRectWithSize:NSMakeSize(MAX(10.0, w - 24), 1000)
-                                                          options:NSStringDrawingUsesLineFragmentOrigin
-                                                       attributes:@{ NSFontAttributeName: _helpLabel.font }];
-    const CGFloat hh = MIN(ceil(r.size.height), 28.0);
-    const CGFloat sy = h - 5 - 16;
-    _status.frame = NSMakeRect(12, sy, MAX(10.0, w - 24), 16);
-    _helpLabel.frame = NSMakeRect(12, MAX(2.0, sy - 1 - hh), MAX(10.0, w - 24), hh);
+    const CGFloat w = MAX(10.0, _statusBox.bounds.size.width - 32), h = _statusBox.bounds.size.height;
+    const NSRect r = [_status.stringValue boundingRectWithSize:NSMakeSize(w, 1000)
+                                                       options:NSStringDrawingUsesLineFragmentOrigin
+                                                    attributes:@{ NSFontAttributeName: _status.font }];
+    const CGFloat hh = MAX(16.0, MIN(ceil(r.size.height), 34.0));
+    _status.frame = NSMakeRect(16, floor((h - hh) / 2), w, hh);
 }
 
 - (NSString*)helpForColumnId:(NSString*)ident {
@@ -3553,7 +3548,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 }
 
 - (void)helpMouseMoved:(NSEvent*)e {
-    if (!_helpOn || !_helpLabel) return;
+    if (!_helpOn) return;
     if (e.window != _window) return;
     NSView* cv = _window.contentView;
     NSPoint pw = e.locationInWindow;
@@ -3584,6 +3579,14 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
             break;
         }
         text = [_helpTexts objectForKey:v];
+    }
+    if (!text && [hit isKindOfClass:[NSTextField class]] && !((NSTextField*)hit).isEditable && hit.superview) {     // a label: the field beside it
+        const CGFloat my = NSMidY(hit.frame);
+        for (NSView* sib in hit.superview.subviews) {
+            if (sib == hit) continue;
+            NSString* t = [_helpTexts objectForKey:sib];
+            if (t && my >= NSMinY(sib.frame) - 2 && my <= NSMaxY(sib.frame) + 2) { text = t; break; }
+        }
     }
     [self setHelpText:text ? text : kHelpDefault];
 }
@@ -3733,8 +3736,11 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_toolbar addSubview:_statusBox];
     [_status removeFromSuperview];
     _status.alignment = NSTextAlignmentCenter;
-    _status.lineBreakMode = NSLineBreakByTruncatingTail;
-    _status.font = [NSFont systemFontOfSize:12];
+    _status.lineBreakMode = NSLineBreakByWordWrapping;
+    _status.cell.truncatesLastVisibleLine = YES;
+    _status.maximumNumberOfLines = 2;
+    _status.textColor = SC_TEXT;
+    _status.font = [NSFont systemFontOfSize:13];
     _status.autoresizingMask = NSViewNotSizable;
     [_statusBox addSubview:_status];
     for (NSView* v in @[_guiBtn, _undoBtn, _redoBtn, _saveBtn]) {          // the buttons that belong to the whole file
@@ -4026,6 +4032,8 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     const BOOL has = (p != nullptr);
     const BOOL fake = has && isFakeRow(_entries[_cur], rr);
     const BOOL ctlChosen = ctl && !_entries.empty() && _ctlSel.length;
+    [_helpTexts setObject:(ctl ? @"Parameter: the plugin parameter that this Console 1 control moves. Choose one, or press Learn and move the control in the plugin window. Each parameter can only have one control."
+                               : [self helpForColumnId:@"mapsTo"]) forKey:_selControls[0]];
     _learnPill.hidden = !ctl;
     _learnPill.enabled = ctl && !_entries.empty();
     _learnPill.state = _learnOn ? NSControlStateValueOn : NSControlStateValueOff;
@@ -5393,7 +5401,13 @@ static NSWindow* sAboutWindow = nil;
     reg(_vendorLabel, @"The plugin's vendor, as the plugin reports it. It is only shown here and is not written to the file.");
     reg(_nameLabel, @"The plugin (or the .json file) that is open.");
     reg(_idLabel, @"The plugin's id (pluginId) as it is written to the file.");
-    reg(_status, @"Messages about what the app has just done.");
+    reg(_statusBox, @"Help for whatever the pointer is over. Messages about what the app has just done show here for a few seconds.");
+    for (NSInteger i = 0; i < 8; ++i) {                                                                // the SELECTED card
+        NSString* t = [self helpForColumnId:kSelIdents[i]];
+        if (t) reg(_selControls[(NSUInteger)i], t);
+    }
+    reg(_selTitle, @"The parameter that is chosen in the table (Parameters) or the Console 1 control that is chosen (Controls). Everything below can be changed for it.");
+    reg(_selSub, @"The parameter's id and type, as the plugin reports them.");
     reg(_plusBtn, @"Add a new map. You choose its mapType first, then whether it starts from the plugin's defaults or from the shown map's values.");
     reg(_mapCopyBtn, @"Copy everything in this map. Paste map keeps the target map's mapName and displayName.");
     reg(_mapPasteBtn, @"Replace everything in this map (except its mapName and displayName) with the copied map.");
@@ -5464,7 +5478,23 @@ static NSWindow* sAboutWindow = nil;
     return YES;
 }
 
-- (void)setStatusText:(NSString*)s { _status.stringValue = s; _status.toolTip = s; [_status display]; }
+- (void)setStatusText:(NSString*)s {
+    _statusMsg = [s copy] ?: @"";
+    _statusActive = (_statusMsg.length > 0);
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(statusExpired) object:nil];
+    if (_statusActive && _helpOn) [self performSelector:@selector(statusExpired) withObject:nil afterDelay:7.0];
+    [self updateStatusField];
+}
+- (void)statusExpired { _statusActive = NO; [self updateStatusField]; }
+
+// The toolbar's field shows the help text; a status message replaces it for a while (and stays when help is off).
+- (void)updateStatusField {
+    if (!_status) return;
+    NSString* t = (_statusActive || !_helpOn || _helpLast.length == 0) ? (_statusMsg ?: @"") : _helpLast;
+    _status.stringValue = t;
+    _status.toolTip = t;
+    [self layoutStatusBox];
+}
 
 // View > Appearance > Automatic / Dark / Light (the item's tag is 0 / 1 / 2)
 - (void)setAppearanceMode:(NSMenuItem*)item {

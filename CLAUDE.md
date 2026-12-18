@@ -52,7 +52,8 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 2. Sidebar like Plugin Scanner: 13 pt text, drawn 18 pt icons, Plugins icon = the plug turned 45 degrees (DONE in step 4, apply_side64).
 3. Maps list: bigger line spacing like Plugin Scanner (26 pt rows, 13 pt text) (DONE in step 4). Later: what should happen after a plugin is chosen in Plugins -
    today it jumps back to Maps and one easily clicks an existing map by mistake. Think about that workflow when the design is finished.
-4. Toolbar: the big status field and the help field become ONE field at the top (help no longer at the bottom of the middle area); help on/off stays in Settings.
+4. Toolbar: ONE field at the top for help (13 pt, 2 lines); a status message replaces the help for 7 s (DONE, apply_help67). STILL TO DO: make the field exactly as wide as the middle
+   box and directly above it (not centred in the whole bar) - after the middle box's width is fixed. Help on/off stays in Settings.
 5. Top box of the middle area: show displayName; below it "Vendor - the plugin name as people see it in their DAW" (NOT the .vst3 file name in brackets); the vendor for both Maps and Plugins.
 6. Map tabs in their own box (clearly apart from Controls/Parameters) with Copy/Paste at the right end of that box.
 7. Lower box in the middle: Controls | Parameters at the far right, then the search field. The two buttons are NOT blue: the chosen one is only a lighter shade (the blue tab above is enough).
