@@ -108,6 +108,8 @@ static std::vector<Extra> gTopExtras;   // unknown lines at the top level of an 
 // Console 1 shows this many characters of a displayName; a longer name is allowed but is cut off there.
 static const NSUInteger kMaxDisplayNameChars = 13;
 static const CGFloat kDesignW = 1294;      // design width of the editor (the middle box is kDesignW - 448 wide, see CLAUDE.md)
+static const CGFloat kDesignH = 920;       // design height of the editor (the whole window is 60 higher: the toolbar)
+static const CGFloat kMinZoom = 0.6;       // the smallest zoom of the window (the traffic lights do not scale: see the position of the page title)
 static const CGFloat kSidebarW = 196;      // sidebar width
 static const CGFloat kLeftW = 300;         // width of the left panel (the maps / plugins list)
 static const char* kKnobModes[] = {
@@ -2943,11 +2945,12 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     BOOL _countsInit;
     NSPopUpButton* _setAppearancePopup;
     NSSwitch* _setHelpSwitch;
+    NSTextField* _setZoomField;       // Settings: the zoom of the window in %
     NSButton* _plJsonBtn;             // Open JSON... (the maps list only)
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
-    const CGFloat W = kDesignW, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
+    const CGFloat W = kDesignW, H = kDesignH;                              // the natural size of the editor (the window may be bigger or a bit smaller)
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                           styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                      NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
@@ -3872,7 +3875,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     c.autoresizesSubviews = NO;
     const CGFloat k0 = MIN(1.0, MIN(vis.size.width / _zoomDesign.width, (vis.size.height - 30) / _zoomDesign.height));   // a small screen: start smaller
     _window.contentAspectRatio = _zoomDesign;
-    _window.contentMinSize = NSMakeSize(_zoomDesign.width * MIN(0.85, k0), _zoomDesign.height * MIN(0.85, k0));
+    _window.contentMinSize = NSMakeSize(_zoomDesign.width * MIN(kMinZoom, k0), _zoomDesign.height * MIN(kMinZoom, k0));
     [_window setContentSize:NSMakeSize(_zoomDesign.width * k0, _zoomDesign.height * k0)];
     [self applyZoom];
     [self applyPage];
@@ -3880,6 +3883,32 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 }
 
 // The zoom: the view with everything keeps its design size as bounds, and its frame is as large as the window allows.
+- (void)updateZoomField {
+    if (!_setZoomField || !_zoomView || _zoomDesign.width <= 0) return;
+    if (_setZoomField.currentEditor) return;                               // do not change what is being typed
+    _setZoomField.integerValue = (NSInteger)llround(_window.contentView.bounds.size.width / _zoomDesign.width * 100.0);
+}
+
+// Settings: the zoom is typed. The window gets that size (within kMinZoom and the screen), keeping its top left corner.
+- (void)settingsZoomChanged:(NSTextField*)f {
+    if (!_zoomView || (_window.styleMask & NSWindowStyleMaskFullScreen)) { [self updateZoomField]; return; }
+    const NSRect vis = (_window.screen ?: [NSScreen mainScreen]).visibleFrame;
+    const CGFloat maxK = MIN(vis.size.width / _zoomDesign.width, vis.size.height / _zoomDesign.height);
+    const CGFloat k = MAX(kMinZoom, MIN(maxK, f.doubleValue / 100.0));
+    const NSRect cur = _window.frame;
+    [_window setContentSize:NSMakeSize(_zoomDesign.width * k, _zoomDesign.height * k)];
+    NSRect nf = _window.frame;
+    nf.origin = NSMakePoint(cur.origin.x, NSMaxY(cur) - nf.size.height);
+    if (NSMaxX(nf) > NSMaxX(vis)) nf.origin.x = NSMaxX(vis) - nf.size.width;
+    if (nf.origin.x < vis.origin.x) nf.origin.x = vis.origin.x;
+    if (NSMaxY(nf) > NSMaxY(vis)) nf.origin.y = NSMaxY(vis) - nf.size.height;
+    if (nf.origin.y < vis.origin.y) nf.origin.y = vis.origin.y;
+    [_window setFrameOrigin:nf.origin];
+    [_window makeFirstResponder:nil];
+    [self applyZoom];
+    [self updateZoomField];
+}
+
 - (void)applyZoom {
     if (!_zoomView || _zoomDesign.width <= 0) return;
     const NSSize cs = _window.contentView.bounds.size;
@@ -3888,6 +3917,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _zoomView.frame = NSMakeRect((cs.width - sz.width) / 2, (cs.height - sz.height) / 2, sz.width, sz.height);
     [_zoomView setBoundsSize:_zoomDesign];                                // the contents do not notice: they are laid out for the design size
     _zoomView.needsDisplay = YES;
+    [self updateZoomField];
 }
 
 // The toolbar: page name at the left, the status in a rounded box in the middle, the buttons at the right.
@@ -3905,7 +3935,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     const CGFloat bx = kSidebarW + kLeftW, bw = MAX(160.0, MIN(kDesignW - 448, x - bx - 14));   // as wide as the middle box, directly above it
     _statusBox.frame = NSMakeRect(bx, floor((b.size.height - 48) / 2), bw, 48);
     [self layoutStatusBox];
-    _pageTitle.frame = NSMakeRect(84, floor((b.size.height - 20) / 2), 160, 20);
+    _pageTitle.frame = NSMakeRect(140, floor((b.size.height - 20) / 2), 160, 20);          // right of the traffic lights even at the smallest zoom
 }
 
 - (void)updateSidebarCounts {
@@ -4292,6 +4322,26 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _setAppearancePopup.action = @selector(settingsAppearanceChanged:);
     [pg addSubview:_setAppearancePopup];
     [_helpTexts setObject:@"Automatic follows the appearance of macOS. Dark and Light always use that look." forKey:_setAppearancePopup];
+    y += 46 + 22;
+    // Window size
+    text(@"WINDOW SIZE", secF, SC_SECOND, NSMakeRect(x, y, w, 14));
+    y += 20;
+    card(y, 46);
+    text(@"Zoom (100 % is the normal size of the window)", [NSFont systemFontOfSize:13], SC_TEXT, NSMakeRect(x + 16, y + 14, w - 140, 18));
+    _setZoomField = [NSTextField textFieldWithString:@"100"];
+    _setZoomField.frame = NSMakeRect(x + w - 16 - 22 - 64, y + 11, 64, 24);
+    _setZoomField.alignment = NSTextAlignmentRight;
+    NSNumberFormatter* zf = [[NSNumberFormatter alloc] init];
+    zf.numberStyle = NSNumberFormatterDecimalStyle;
+    zf.allowsFloats = NO;
+    zf.minimum = @1; zf.maximum = @999;
+    _setZoomField.formatter = zf;
+    _setZoomField.target = self;
+    _setZoomField.action = @selector(settingsZoomChanged:);
+    [pg addSubview:_setZoomField];
+    text(@"%", [NSFont systemFontOfSize:13], SC_SECOND, NSMakeRect(x + w - 16 - 14, y + 14, 14, 18));
+    [_helpTexts setObject:@"The size of the whole window in per cent. 100 is the normal size. Type a number and press Return; it cannot be smaller than 60 or larger than the screen. You can also drag the window."
+                   forKey:_setZoomField];
     y += 46 + 22;
     // Installed plugins
     text(@"INSTALLED PLUGINS", secF, SC_SECOND, NSMakeRect(x, y, w, 14));
