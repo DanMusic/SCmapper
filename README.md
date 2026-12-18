@@ -17,7 +17,7 @@ confirm once (System Settings > Privacy & Security > Open Anyway). `READ ME FIRS
 
 ## Build
 
-You need a Mac with Apple Silicon, macOS 11 or later, the Xcode command line tools (`xcode-select --install`),
+You need a Mac with Apple Silicon, macOS 26 (Tahoe) or later, the Xcode command line tools (`xcode-select --install`),
 `cmake` and `git` (for example `brew install cmake`).
 
     ./rebuild.sh

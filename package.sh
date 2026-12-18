@@ -21,7 +21,7 @@ cat > "$STAGE/SCmapper/READ ME FIRST.txt" <<TXT
 SCmapper $VER - maps for Softube Console 1, made from VST3 plugins
 SCmapper is not made by or affiliated with Softube, Steinberg or Apple.
 
-Needs a Mac with Apple Silicon (M1 or newer) and macOS 11 or later.
+Needs a Mac with Apple Silicon (M1 or newer) and macOS 26 (Tahoe) or later.
 
 1. Drag SCmapper.app to your Applications folder.
 2. The app is not signed with a paid Apple developer account, so macOS blocks it the first time.
