@@ -2942,7 +2942,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
-    const CGFloat W = 1420, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
+    const CGFloat W = 1300, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                           styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                      NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
@@ -7024,6 +7024,8 @@ static NSWindow* sAboutWindow = nil;
     v.autoresizesSubviews = NO;
     [_ctlPage addSubview:v];
     _ctlGrid = v;
+    [_helpTexts setObject:@"Console 1 controls. Click one to choose it, then pick its parameter on the right, or press Learn and move the matching control in the plugin window. Option-click clears a control. An orange dot: its Shift function has a parameter."
+                   forKey:_ctlPage];
 
     auto levelOf = [&](double col, double level, bool button) { return (!button && (col == 0 || col == 3)) ? level + 0.5 : level; };
     _learnButtons = [NSMutableArray array];
@@ -7082,7 +7084,7 @@ static NSWindow* sAboutWindow = nil;
                                   {4, @"Shift function assigned"} };
         NSView* lg = [[NSView alloc] initWithFrame:NSZeroRect];
         CGFloat x = 0;
-        NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:11], NSForegroundColorAttributeName: SC_SECOND };
+        NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:12], NSForegroundColorAttributeName: SC_SECOND };
         for (const LegItem& it : items) {
             SCKnobView* sw = [[SCKnobView alloc] initWithFrame:NSMakeRect(x, 0, 26, 26)];
             sw.bare = YES;
@@ -7094,21 +7096,12 @@ static NSWindow* sAboutWindow = nil;
             if (it.kind == 4) sw.shiftDot = YES;
             [lg addSubview:sw];
             NSTextField* t = [NSTextField labelWithString:it.text];
-            t.font = [NSFont systemFontOfSize:11];
+            t.font = [NSFont systemFontOfSize:12];
             t.textColor = SC_SECOND;
             const CGFloat tw = ceil([it.text sizeWithAttributes:la].width) + 4;
             t.frame = NSMakeRect(x + 28, 5, tw, 16);
             [lg addSubview:t];
             x += 28 + tw + 18;
-        }
-        {
-            NSTextField* hint = [NSTextField labelWithString:@"Option-click clears a control"];
-            hint.font = [NSFont systemFontOfSize:11];
-            hint.textColor = SC_DIM;
-            const CGFloat hw = ceil([hint.stringValue sizeWithAttributes:la].width) + 4;
-            hint.frame = NSMakeRect(x + 14, 5, hw, 16);
-            [lg addSubview:hint];
-            x += 14 + hw + 18;
         }
         lg.frame = NSMakeRect(0, 0, x - 18, 26);
         [_ctlPage addSubview:lg];
