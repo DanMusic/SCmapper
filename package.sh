@@ -6,7 +6,17 @@ APP="$HERE/SCmapper.app"
 VER="$(tr -d ' \n' < "$HERE/VERSION")"
 [ -d "$APP" ] || { echo "ERROR: $APP does not exist. Run ./rebuild.sh first."; exit 1; }
 ARCHS="$(lipo -archs "$APP/Contents/MacOS/SCmapper")"
-[ "$ARCHS" = "arm64" ] || echo "WARNING: the app is built for '$ARCHS' (expected arm64)."
+[ "$ARCHS" = "arm64" ] || { echo "ERROR: the app is built for '$ARCHS' (expected arm64). Run ./rebuild.sh first."; exit 1; }
+APPVER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+[ "$APPVER" = "$VER" ] || { echo "ERROR: the app in the project folder is version $APPVER, but VERSION says $VER. Run ./rebuild.sh first."; exit 1; }
+NOTES="$HERE/RELEASE_NOTES.txt"
+TOPVER="$(grep -m1 '^[0-9][0-9.]* - ' "$NOTES" | sed 's/ - .*//')"
+[ "$TOPVER" = "$VER" ] || { echo "ERROR: the newest section of RELEASE_NOTES.txt is $TOPVER, but VERSION says $VER."; exit 1; }
+if grep -q "^$VER - (not released yet" "$NOTES"; then      # the release date goes into the heading of this version
+  RDATE="$(LC_ALL=C date '+%d %B %Y' | sed 's/^0//')"
+  sed -i '' "s/^$VER - (not released yet.*/$VER - $RDATE/" "$NOTES"
+  echo "RELEASE_NOTES.txt: $VER is now dated $RDATE (commit that file with the release)."
+fi
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
@@ -42,6 +52,5 @@ mkdir -p "$HERE/dist"
 OUT="$HERE/dist/SCmapper-$VER.zip"
 rm -f "$OUT"
 ( cd "$STAGE" && ditto -c -k --norsrc --noextattr --noqtn --noacl --keepParent SCmapper "$OUT" )   # no hidden ._ files in the zip
-grep -qx 'dist/' "$HERE/.gitignore" || echo 'dist/' >> "$HERE/.gitignore"
 echo "Done: $OUT"
 open -R "$OUT"

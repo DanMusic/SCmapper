@@ -11,7 +11,7 @@ SCmapper release notes
   with Maps, Plugins, Settings and Guide. "Load plugin..." is now Plugins in the sidebar.
 - The whole window scales like a zoom: drag it to any size, or type a percentage in Settings > Window size (60 % up to
   the screen). The size is remembered.
-  View > Zoom In, Zoom Out and Actual Size (Cmd+, Cmd- and Cmd 0) change it in steps of 10 %.
+  View > Zoom In, Zoom Out and Actual Size change it in steps of 10 %.
 - Text fields: Esc puts back what you typed and leaves the field, Return keeps it and leaves the field, and Tab goes through
   the fields of the right-hand cards from top to bottom.
 - The help texts were all gone through: shorter, clearer and up to date.
@@ -22,7 +22,7 @@ SCmapper release notes
 - The right-hand column has two cards: SELECTED (the parameter or control you chose) and MAP (mapName, last id, mapType,
   displayName, displayNameShort, autoMakeup, collectionId, meters, and on/off switches for estimateDisplayCurves,
   estimateGrMeter and FakeThreshold).
-- New Settings page (Cmd+,): Appearance, help hints, and shortcuts to the maps folder and the backups folder.
+- New Settings page: Appearance, help hints, and shortcuts to the maps folder and the backups folder.
 - Opening a map is faster. The map is shown first; the plugin's default values (they colour changed values blue) are read
   right afterwards and remembered in ~/Library/Application Support/SCmapper/defaults, so a plugin is loaded for this only once,
   until it is updated.
@@ -38,6 +38,13 @@ SCmapper release notes
 - New app icon: a white tile with a soft slanted sheen, like the other two apps from the same maker, with the same equaliser bars.
 - SCmapper now says macOS 26 (Tahoe) or later, which is what it has been built and tested on. It said macOS 11 before, but that was only a
   build setting that was never tried on an older Mac.
+- About has a Licences button: the licence and the third-party notices are now inside the app, not only in the zip.
+- Learn: a waiting Console 1 control no longer follows you to a map of another type, and Learn switches off when you leave the Controls page.
+- A mapName that is already used keeps the old name (not the first few letters you typed). Esc puts back the old mapName and collectionId.
+- Undo right after moving a control in the plugin window now undoes that move.
+- The parameter table allows one selected row at a time, and its columns cannot be dragged.
+- Scan Plugins Again tries plugin files again that could not be read before. A damaged plugin list no longer crashes the app.
+- Undo keeps the last 200 steps.
 - New user guide, written again for the new look and in the same form as the guides of the other two apps: one column with the contents
   on the left. It does not load anything from the internet any more (the old one fetched a font from Google when it was opened).
 - The check report only names the files that have problems; the files that are fine are only counted.

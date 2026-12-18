@@ -7,25 +7,30 @@ WORK="$HOME/SCmapper"
 LOG="$WORK/build.log"
 
 mkdir -p "$WORK"
-# Version: written in the file VERSION (e.g. 1.0). The build number in the file BUILD is counted up after every successful build.
-[ -f "$HERE/VERSION" ] || echo "1.0" > "$HERE/VERSION"
+# Version: written in the file VERSION (e.g. 1.1.0). The build number in the file BUILD is counted up after every successful build.
+[ -f "$HERE/VERSION" ] || echo "0.0.0" > "$HERE/VERSION"
 [ -f "$HERE/BUILD" ] || echo "0" > "$HERE/BUILD"
 SC_VERSION="$(tr -d ' \n' < "$HERE/VERSION")"
 SC_BUILD=$(( $(tr -d ' \n' < "$HERE/BUILD") + 1 ))
 cp "$HERE/main.mm" "$HERE/CMakeLists.txt" "$HERE/AppIcon.icns" "$WORK/"
 # the guide with its pictures (docs/images) put inside the one file; pictures that are not there yet are left out with a warning
 python3 "$HERE/make_guide.py" "$WORK/SCmapper Guide.html"
+# the licences go inside the app (About > Licences...): our own licence first, then the third-party notices
+{ cat "$HERE/LICENSE"; printf '\n\n----------------------------------------\n\n'; cat "$HERE/THIRD_PARTY_NOTICES.txt"; } > "$WORK/Licences.txt"
 cd "$WORK"
 
+SDK_TAG="v3.8.1_build_84"          # the Steinberg VST3 SDK version that THIRD_PARTY_NOTICES.txt names
 if [ ! -d vst3sdk ]; then
   if [ -d "$HOME/VST3Mapper/vst3sdk" ]; then
     echo "Copying the Steinberg VST3 SDK from ~/VST3Mapper (the old project is not touched)..."
     cp -R "$HOME/VST3Mapper/vst3sdk" vst3sdk
   else
     echo "Downloading the Steinberg VST3 SDK (can take a few minutes)..."
-    git clone --recursive --branch v3.8.1_build_84 https://github.com/steinbergmedia/vst3sdk.git
+    git clone --recursive --branch "$SDK_TAG" https://github.com/steinbergmedia/vst3sdk.git
   fi
 fi
+
+[ "$(git -C vst3sdk describe --tags --exact-match 2>/dev/null)" = "$SDK_TAG" ] || echo "WARNING: $WORK/vst3sdk is not exactly $SDK_TAG. Delete that folder and run this script again to download the right one."
 
 pkill -9 SCmapper 2>/dev/null || true
 

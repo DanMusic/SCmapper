@@ -72,7 +72,7 @@ struct Entry {
     std::string mapName = "DefaultEQ";
     std::string mapType = "SSX_TYPE_CONSOLE1_EQUALIZER";
     std::string pluginId;
-    std::string pluginName;   // .vst3 file name without extension
+    std::string pluginName;   // .vst3 file name without extension (with its sub folder, if it has one)
     std::string displayName;  // the plugin's own name
     std::string displayNameShort;
     std::string autoMakeup;               // "" = not set, otherwise "0", "0.25", "0.5", "0.75" or "1"
@@ -515,7 +515,6 @@ static NSString* desktopPath() {
     return NSSearchPathForDirectoriesInDomains(NSDesktopDirectory, NSUserDomainMask, YES).firstObject;
 }
 
-// VST3SCMap_<pluginName>_Alt.json
 // The folder for "Save to SCMaps folder" (made if it does not exist). nil = it could not be made.
 static NSString* scMapsFolder() {
     NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Softube/SCMaps"];
@@ -1081,7 +1080,7 @@ static bool parseJSONFile(NSString* path, std::vector<Entry>& out, std::string& 
     return true;
 }
 
-// ---------- Read one plugin class from a .vst3 file ----------
+// ---------- Check one .json file ----------
 
 // Checks one .json file without opening it in the app. An empty list = no problems found.
 static std::vector<std::string> checkJsonFile(NSString* path) {
@@ -1740,8 +1739,6 @@ static void guiCloseSession(GuiSession* s) {
     delete s;
 }
 
-// Creates a fresh instance of the plugin class and its GUI view (not yet shown). On failure nothing is left behind and
-// the caller still owns 'handler'.
 // Which audio class inside this .vst3 has this pluginId? (-1 = none, or the file could not be loaded)
 static int findAudioClassIndex(NSString* modulePath, const std::string& pluginId) {
     std::string modErr;
@@ -1794,6 +1791,8 @@ static NSString* findPluginByName(const std::string& pluginName, const std::stri
     return nil;
 }
 
+// Creates a fresh instance of the plugin class and its GUI view (not yet shown). On failure nothing is left behind and
+// the caller still owns 'handler'.
 static GuiSession* guiOpenSession(const std::string& modulePath, int classIndex, SCGuiHandler* handler, std::string& err) {
     using namespace Steinberg;
     using namespace Steinberg::Vst;
@@ -2446,7 +2445,6 @@ static NSArray<NSDictionary*>* scMapList() {
     return res;
 }
 
-// ---------- Left panel: the list of installed plugins ----------
 // ---------- Backups: the version on disk is kept before a map is overwritten ----------
 // ~/Library/Application Support/SCmapper/Backups/<file name>/<yyyyMMdd-HHmmss>.json (never in the Softube SCMaps folder).
 static const NSInteger kBackupKeep = 20;
@@ -2676,9 +2674,8 @@ static NSImage* scSideIcon(NSString* kind) {
 - (void)resizeSubviewsWithOldSize:(NSSize)old { if (_onLayout) _onLayout(); }
 @end
 
-// A Console 1 control in the LEARN panel: a knob (or a button) with its name under it.
-// free = grey, used = green with the id of the parameter, waiting = orange with a glow (it gets the next control that is moved),
-// state 3 = an empty place of the hardware grid (only drawn faintly).
+// A Console 1 control on the Controls page: a knob (or a key) with its name under it. state: 0 = free, 1 = has a parameter,
+// 2 = Learn is waiting for the plugin, 3 = an empty place of the hardware grid (only drawn faintly). The colours are in drawRect.
 @interface SCKnobView : NSView
 @property (copy) NSString* title;
 @property (copy) NSString* idText;
@@ -2894,7 +2891,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     std::string _savedSnapshot;    // the file text as it was when opened/saved
     BOOL _hasSnapshot;             // NO = a plugin has been opened but never saved
     NSInteger _cur;                // index of the map (tab) that is shown
-    NSButton* _resetBtn;           // "Reset values to defaults..." under the Complete button
+    NSButton* _resetBtn;           // "Reset values to defaults..." at the top of the right column
     NSButton* _learnBtn;           // (not shown any more: LEARN is the Learn pill in the SELECTED card)
     SCLayoutView* _ctlPage;        // the Controls page in the middle
     NSView* _ctlLegend;            // the colour legend under the controls
@@ -2961,7 +2958,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSString* _statusMsg;             // the last status message
     BOOL _statusActive;               // a status message is shown instead of the help text
     id _helpMonitor;
-    NSButton* _restoreBtn;            // "Restore from backup..." under Save
+    NSButton* _restoreBtn;            // "Restore from backup..." at the top of the right column
     BOOL _quitConfirmed;              // the user has already chosen "Quit without saving" when the window was closed
     BOOL _saveAsAsked;                // Save As... was chosen (the next save asks for a name)
     BOOL _scanning;                   // plugin scan running
@@ -3917,7 +3914,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _sbGuide = mk(@"Guide", @"guide", 0, YES, ^{ [ws openGuide:nil]; });
     [_helpTexts setObject:@"Your maps: the .json files in the Softube SCMaps folder. Click one to open it." forKey:_sbMaps];
     [_helpTexts setObject:@"Your installed VST3 plugins. Click one to make a map for it." forKey:_sbPlugins];
-    [_helpTexts setObject:@"Appearance, window size, plugin scan, help, your folders and the check tools for .json files. Shortcut: Cmd+," forKey:_sbSettings];
+    [_helpTexts setObject:@"Appearance, window size, plugin scan, help, your folders and the check tools for .json files." forKey:_sbSettings];
     [_helpTexts setObject:@"Open the guide in your browser. Its shortcut is in the Help menu." forKey:_sbGuide];
     [self updateSidebarCounts];
 
@@ -4620,7 +4617,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         }
         [bad sortUsingSelector:@selector(caseInsensitiveCompare:)];
         _unreadBundles = bad;
-        _setScanFound.stringValue = [NSString stringWithFormat:@"%ld in %lu files", (long)count, (unsigned long)files];
+        _setScanFound.stringValue = [NSString stringWithFormat:@"%ld in %lu file%@", (long)count, (unsigned long)files, files == 1 ? @"" : @"s"];
         NSDateFormatter* df = scShownStamp();
         const double t = [root[@"scanned"] doubleValue];
         _setScanWhen.stringValue = t > 0 ? [df stringFromDate:[NSDate dateWithTimeIntervalSince1970:t]] : @"-";
@@ -4986,7 +4983,7 @@ static NSWindow* sAboutWindow = nil;
     probe.maximumNumberOfLines = 0;
     probe.lineBreakMode = NSLineBreakByWordWrapping;
     const CGFloat ch = ceil([probe.cell cellSizeForBounds:NSMakeRect(0, 0, tw, 10000)].height) + 8;
-    const CGFloat H = pad + 96 + 10 + 26 + 4 + 18 + 4 + 18 + 16 + ch + pad;
+    const CGFloat H = pad + 96 + 10 + 26 + 4 + 18 + 4 + 18 + 16 + ch + 12 + 28 + pad;
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                               styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable)
                                                 backing:NSBackingStoreBuffered defer:NO];
@@ -5016,10 +5013,20 @@ static NSWindow* sAboutWindow = nil;
     cr.maximumNumberOfLines = 0;
     cr.lineBreakMode = NSLineBreakByWordWrapping;
     cr.frame = NSMakeRect(pad, y, tw, ch); [v addSubview:cr];
+    NSButton* lb = [NSButton buttonWithTitle:@"Licences\u2026" target:self action:@selector(openLicences:)];
+    lb.frame = NSMakeRect((W - 130) / 2, pad, 130, 28);
+    [v addSubview:lb];
     [w center];
     sAboutWindow = w;
     [NSApp activateIgnoringOtherApps:YES];
     [w makeKeyAndOrderFront:nil];
+}
+
+// About > Licences...: our own licence and the third-party notices (one text file inside the app, made by rebuild.sh)
+- (void)openLicences:(id)sender {
+    NSString* lp = [[NSBundle mainBundle] pathForResource:@"Licences" ofType:@"txt"];
+    if (!lp) { NSBeep(); return; }
+    [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:lp]];
 }
 
 // Opens the SCMaps folder in Finder (made if it does not exist yet)
@@ -5073,7 +5080,7 @@ static NSWindow* sAboutWindow = nil;
             [self reloadPluginList];
             [self updateScanInfo];
             const NSUInteger bad = self->_unreadBundles.count;
-            [self setStatusText:[NSString stringWithFormat:@"%ld plugins found in %ld files.%@", (long)n, (long)nb,
+            [self setStatusText:[NSString stringWithFormat:@"%ld plugin%@ found in %ld file%@.%@", (long)n, n == 1 ? @"" : @"s", (long)nb, nb == 1 ? @"" : @"s",
                                  bad ? [NSString stringWithFormat:@" %lu could not be read (see Settings).", (unsigned long)bad] : @""]];
         });
     });
@@ -5195,7 +5202,7 @@ static NSWindow* sAboutWindow = nil;
     } else {
         [res addButtonWithTitle:@"Close"];
     }
-    [self setStatusText:[NSString stringWithFormat:@"Checked %lu .json files: %lu with problems.", (unsigned long)files.count, (unsigned long)nBad]];
+    [self setStatusText:[NSString stringWithFormat:@"Checked %lu .json file%@: %lu with problems.", (unsigned long)files.count, files.count == 1 ? @"" : @"s", (unsigned long)nBad]];
     NSInteger pick = (NSInteger)[res runModal] - (NSInteger)NSAlertFirstButtonReturn;
     if (pick == iFix) {
         [self fixProblemFiles:badFiles inDir:dir];
@@ -6515,7 +6522,7 @@ static NSWindow* sAboutWindow = nil;
         a.messageText = @"New map";
         a.informativeText = @"Which mapType should the new map have?";
         a.accessoryView = typePop;
-        [a addButtonWithTitle:_hasPluginDefaults ? @"Next" : @"Create"];
+        [a addButtonWithTitle:@"Next"];                       // the question about the values follows
         [a addButtonWithTitle:@"Cancel"];
         if ([a runModal] != NSAlertFirstButtonReturn) return;
     }
@@ -6880,7 +6887,7 @@ static NSWindow* sAboutWindow = nil;
     const std::string pid = _entries[_cur].pluginId;
     Entry pe;
     std::string err;
-    if (!loadPlugin(_pluginPath, _pluginClass, pe, err)) return;        // (this also fills the Parameter Type column)
+    if (!loadPlugin(_pluginPath, _pluginClass, pe, err)) return;        //
     std::map<unsigned long long, const Param*> byPid;
     for (const Param& pp : pe.params) byPid[pp.paramId] = &pp;
 
@@ -7274,7 +7281,7 @@ static NSWindow* sAboutWindow = nil;
     NSAlert* a = [NSAlert new];
     a.alertStyle = NSAlertStyleInformational;
     a.messageText = @"Not available for Softube's own file format";
-    a.informativeText = @"This is a SCMap_ file, Softube's own format. You can change values, names and so on here, but the plugin GUI, LEARN, Complete from plugin and Reset values need the VST3 plugin and cannot be used on this file.\n\nTo use them, make a new map from the VST3 version of the plugin: choose Load plugin... in the list on the left.";
+    a.informativeText = @"This is a SCMap_ file, Softube's own format. You can change values, names and so on here, but the plugin GUI, LEARN, Complete from plugin and Reset values need the VST3 plugin and cannot be used on this file.\n\nTo use them, make a new map from the VST3 version of the plugin: choose it on the Plugins page.";
     [a addButtonWithTitle:@"OK"];
     [a runModal];
     return YES;
@@ -9202,7 +9209,7 @@ int main(int argc, const char* argv[]) {
         NSMenu* file = [[NSMenu alloc] initWithTitle:@"File"];
         NSMenuItem* miOpenJson = [file addItemWithTitle:@"Open JSON\u2026" action:@selector(openJson:) keyEquivalent:@"O"];   // Shift+Cmd+O
         miOpenJson.target = d;
-        NSMenuItem* miScan = [file addItemWithTitle:@"Scan Installed Plugins..." action:@selector(scanInstalled:) keyEquivalent:@""];
+        NSMenuItem* miScan = [file addItemWithTitle:@"Scan Installed Plugins\u2026" action:@selector(scanInstalled:) keyEquivalent:@""];
         miScan.target = d;
         [file addItem:[NSMenuItem separatorItem]];
         NSMenuItem* miSave = [file addItemWithTitle:@"Save\u2026" action:@selector(save:) keyEquivalent:@"s"];
@@ -9211,20 +9218,20 @@ int main(int argc, const char* argv[]) {
         miSaveAs.target = d;
         NSMenuItem* miRestore = [file addItemWithTitle:@"Restore from Backup\u2026" action:@selector(restoreBackup:) keyEquivalent:@""];
         miRestore.target = d;
-        NSMenuItem* miMapBk = [file addItemWithTitle:@"Manage Map Backups..." action:@selector(manageMapBackups:) keyEquivalent:@""];
+        NSMenuItem* miMapBk = [file addItemWithTitle:@"Manage Map Backups\u2026" action:@selector(manageMapBackups:) keyEquivalent:@""];
         miMapBk.target = d;
-        NSMenuItem* miZipBk = [file addItemWithTitle:@"Back Up All Maps..." action:@selector(backupAllMaps:) keyEquivalent:@""];
+        NSMenuItem* miZipBk = [file addItemWithTitle:@"Back Up All Maps\u2026" action:@selector(backupAllMaps:) keyEquivalent:@""];
         miZipBk.target = d;
-        NSMenuItem* miZipRs = [file addItemWithTitle:@"Restore Maps from Zip..." action:@selector(restoreMapsFromZip:) keyEquivalent:@""];
+        NSMenuItem* miZipRs = [file addItemWithTitle:@"Restore Maps from Zip\u2026" action:@selector(restoreMapsFromZip:) keyEquivalent:@""];
         miZipRs.target = d;
         NSMenuItem* miFolder = [file addItemWithTitle:@"Show Maps Folder in Finder" action:@selector(showMapsFolder:) keyEquivalent:@""];
         miFolder.target = d;
         [file addItem:[NSMenuItem separatorItem]];
         NSMenuItem* miCheck = [file addItemWithTitle:@"Check Folder of .json Files\u2026" action:@selector(checkFolder:) keyEquivalent:@""];
         miCheck.target = d;
-        NSMenuItem* miCheckFile = [file addItemWithTitle:@"Check One .json File..." action:@selector(checkFile:) keyEquivalent:@""];
+        NSMenuItem* miCheckFile = [file addItemWithTitle:@"Check One .json File\u2026" action:@selector(checkFile:) keyEquivalent:@""];
         miCheckFile.target = d;
-        NSMenuItem* miBk = [file addItemWithTitle:@"Manage Check Backups..." action:@selector(manageBackups:) keyEquivalent:@""];
+        NSMenuItem* miBk = [file addItemWithTitle:@"Manage Check Backups\u2026" action:@selector(manageBackups:) keyEquivalent:@""];
         miBk.target = d;
         [file addItem:[NSMenuItem separatorItem]];
         [file addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
@@ -9246,9 +9253,9 @@ int main(int argc, const char* argv[]) {
         [edit addItem:[NSMenuItem separatorItem]];
         NSMenuItem* miFind = [edit addItemWithTitle:@"Find in table\u2026" action:@selector(focusFilter:) keyEquivalent:@"f"];
         miFind.target = d;
-        NSMenuItem* miComplete = [edit addItemWithTitle:@"Complete Missing Fields from Plugin..." action:@selector(completeFromPlugin:) keyEquivalent:@""];
+        NSMenuItem* miComplete = [edit addItemWithTitle:@"Complete Missing Fields from Plugin\u2026" action:@selector(completeFromPlugin:) keyEquivalent:@""];
         miComplete.target = d;
-        NSMenuItem* miReset = [edit addItemWithTitle:@"Reset Values to Plugin Defaults..." action:@selector(resetValuesToPlugin:) keyEquivalent:@""];
+        NSMenuItem* miReset = [edit addItemWithTitle:@"Reset Values to Plugin Defaults\u2026" action:@selector(resetValuesToPlugin:) keyEquivalent:@""];
         miReset.target = d;
         editItem.submenu = edit;
 

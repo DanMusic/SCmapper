@@ -18,12 +18,15 @@ set(APP_ICON ${CMAKE_CURRENT_SOURCE_DIR}/AppIcon.icns)
 set_source_files_properties(${APP_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 set(APP_GUIDE "${CMAKE_CURRENT_SOURCE_DIR}/SCmapper Guide.html")
 set_source_files_properties("${APP_GUIDE}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+set(APP_LICENCES "${CMAKE_CURRENT_SOURCE_DIR}/Licences.txt")   # made by rebuild.sh: LICENSE + THIRD_PARTY_NOTICES.txt
+set_source_files_properties("${APP_LICENCES}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 
 add_executable(SCmapper MACOSX_BUNDLE
     main.mm
     ${HOSTING}/module_mac.mm
     ${APP_ICON}
     "${APP_GUIDE}"
+    "${APP_LICENCES}"
 )
 
 set_target_properties(SCmapper PROPERTIES
