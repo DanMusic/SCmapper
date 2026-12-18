@@ -2929,6 +2929,8 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     SCCardView* _statusBox;           // the rounded box in the toolbar that holds the status line
     NSTextField* _pageTitle;
     NSView* _body;                    // the area right of the sidebar
+    NSView* _zoomView;                // everything in the window; frame = scaled size, bounds = design size
+    NSSize _zoomDesign;               // the design size of the window content
     NSView* _rootScaled;              // the editor (Maps / Plugins pages)
     NSView* _settingsPage;
     SCSideItem* _sbMaps;
@@ -3759,8 +3761,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [self scaleLayoutW:W + LEFT - 16 H:H in:c];
 }
 
-// The editor keeps its natural size (LW x H) and follows the window through the autoresizing masks of its views.
-// The toolbar and the sidebar have a fixed size and are laid out for real.
+// Everything is built at the design size (sidebar + LW wide, toolbar + H high) and then put in one zoom view (see applyZoom),
+// so the window can be dragged to any size with the same proportions and all of it scales together.
 - (void)scaleLayoutW:(CGFloat)LW H:(CGFloat)H in:(NSView*)c {
     const CGFloat SB = kSidebarW, TB = 60;                                      // sidebar width, toolbar height
     NSView* root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, LW, H)];
@@ -3771,7 +3773,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _rootScaled = root;
 
     NSRect vis = [NSScreen mainScreen].visibleFrame;                       // a small screen: start smaller
-    [_window setContentSize:NSMakeSize(MIN(SB + LW, vis.size.width), MIN(TB + H, vis.size.height - 30))];
+    [_window setContentSize:NSMakeSize(SB + LW, TB + H)];                 // built at the design size; the zoom scales it to the window afterwards
     c.autoresizesSubviews = YES;
     const NSRect cb = c.bounds;
 
@@ -3851,17 +3853,41 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_helpTexts setObject:@"Open the guide in your browser. Shortcut: Cmd+?" forKey:_sbGuide];
     [self updateSidebarCounts];
 
-    _window.contentMinSize = NSMakeSize(SB + LW - 260, TB + H - 40);
     void (^fit)(void) = ^{
         AppDelegate* d = ws;
         if (!d) return;
+        [d applyZoom];
         [d layoutToolbar];
     };
     [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidResizeNotification object:_window queue:nil
                                                   usingBlock:^(NSNotification* note) { fit(); }];
     fit();
+
+    // ---- the zoom: everything in one view of the design size; the window keeps the proportions of the design
+    _zoomDesign = NSMakeSize(SB + LW, TB + H);
+    _zoomView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, _zoomDesign.width, _zoomDesign.height)];
+    _zoomView.autoresizesSubviews = NO;
+    for (NSView* v in [c.subviews copy]) { [v removeFromSuperview]; [_zoomView addSubview:v]; }
+    [c addSubview:_zoomView];
+    c.autoresizesSubviews = NO;
+    const CGFloat k0 = MIN(1.0, MIN(vis.size.width / _zoomDesign.width, (vis.size.height - 30) / _zoomDesign.height));   // a small screen: start smaller
+    _window.contentAspectRatio = _zoomDesign;
+    _window.contentMinSize = NSMakeSize(_zoomDesign.width * MIN(0.85, k0), _zoomDesign.height * MIN(0.85, k0));
+    [_window setContentSize:NSMakeSize(_zoomDesign.width * k0, _zoomDesign.height * k0)];
+    [self applyZoom];
     [self applyPage];
     [_window center];
+}
+
+// The zoom: the view with everything keeps its design size as bounds, and its frame is as large as the window allows.
+- (void)applyZoom {
+    if (!_zoomView || _zoomDesign.width <= 0) return;
+    const NSSize cs = _window.contentView.bounds.size;
+    const CGFloat k = MAX(0.2, MIN(cs.width / _zoomDesign.width, cs.height / _zoomDesign.height));
+    const NSSize sz = NSMakeSize(_zoomDesign.width * k, _zoomDesign.height * k);
+    _zoomView.frame = NSMakeRect((cs.width - sz.width) / 2, (cs.height - sz.height) / 2, sz.width, sz.height);
+    [_zoomView setBoundsSize:_zoomDesign];                                // the contents do not notice: they are laid out for the design size
+    _zoomView.needsDisplay = YES;
 }
 
 // The toolbar: page name at the left, the status in a rounded box in the middle, the buttons at the right.
