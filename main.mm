@@ -4479,6 +4479,39 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     [pg addSubview:b2];
     [_helpTexts setObject:@"Open the SCMaps folder in Finder. There you can copy the maps for your own backup, or delete one. Console 1 reads every .json file in that folder, so do not put other files there." forKey:b1];
     [_helpTexts setObject:@"Open the folder with the older versions of the maps you have saved over. File > Restore from Backup... brings one back." forKey:b2];
+    {   // second column: the check tools, the same as File > Check ... (Check Folder, Check One File, Manage Check Backups)
+        const CGFloat x2 = x + w + 28, w2 = MIN(w, pg.bounds.size.width - x2 - 28);
+        CGFloat y2 = 94;
+        text(@"CHECK MAP FILES", secF, SC_SECOND, NSMakeRect(x2, y2, w2, 14));
+        y2 += 20;
+        SCCardView* cv2 = [[SCCardView alloc] initWithFrame:NSMakeRect(x2, y2, w2, 138)];
+        [pg addSubview:cv2];
+        for (int i = 1; i < 3; ++i) {
+            SCFillView* sp2 = [[SCFillView alloc] initWithFrame:NSMakeRect(x2 + 1, y2 + 46 * i, w2 - 2, 1)];
+            sp2.fillColor = SC_LINE;
+            [pg addSubview:sp2];
+        }
+        NSArray* rows2 = @[
+            @[ @"Check a folder of .json files", @"Check Folder...", @"checkFolder:",
+               @"Test all .json files in a folder you choose (sub folders too) and list the problems. Nothing is changed. Menu: File > Check Folder of .json Files..." ],
+            @[ @"Check one .json file", @"Check File...", @"checkFile:",
+               @"Test one .json file you choose and show the problems. Nothing is changed. Menu: File > Check One .json File..." ],
+            @[ @"Backups of fixed files", @"Manage...", @"manageBackups:",
+               @"See the backup copies made when problems were fixed, show them in Finder or delete them. Menu: File > Manage Check Backups..." ] ];
+        for (NSUInteger i = 0; i < 3; ++i) {
+            NSArray* r2 = rows2[i];
+            text(r2[0], [NSFont systemFontOfSize:13], SC_TEXT, NSMakeRect(x2 + 16, y2 + 46 * i + 14, w2 - 16 - 140, 18));
+            NSButton* cb2 = [NSButton buttonWithTitle:r2[1] target:self action:NSSelectorFromString(r2[2])];
+            cb2.frame = NSMakeRect(x2 + w2 - 16 - 124, y2 + 46 * i + 8, 124, 30);
+            [pg addSubview:cb2];
+            [_helpTexts setObject:r2[3] forKey:cb2];
+        }
+        NSTextField* nt2 = [NSTextField wrappingLabelWithString:@"Looks for errors in map files, for example an extra comma, and can fix them. The originals are saved first, and nothing is changed until you choose to fix."];
+        nt2.font = [NSFont systemFontOfSize:12];
+        nt2.textColor = SC_SECOND;
+        nt2.frame = NSMakeRect(x2, y2 + 138 + 14, w2, 48);
+        [pg addSubview:nt2];
+    }
     y += 92 + 14;
     text(@"SCmapper only writes map files to the maps folder. Nothing else is ever added there.", [NSFont systemFontOfSize:12], SC_SECOND, NSMakeRect(x, y, w, 16));
     [_body addSubview:pg];
@@ -4669,7 +4702,8 @@ static NSWindow* sAboutWindow = nil;
     NSString* ver = [NSString stringWithFormat:@"Version %@", info[@"CFBundleShortVersionString"] ?: @""];
     NSMutableParagraphStyle* ps = [NSMutableParagraphStyle new];
     ps.alignment = NSTextAlignmentCenter;
-    NSString* txt = @"SCmapper makes map files for Softube Console 1 from VST3 plugins. Free software under the MIT License.\n\n"
+    NSString* txt = @"SCmapper makes map files for Softube Console 1 from VST3 plugins.\n"
+                    @"Free software under the MIT License.\n\n"
                     @"SCmapper is not made by or affiliated with Softube, Steinberg or Apple.\n\n"
                     @"Softube and Console 1 are trademarks of Softube AB.\n"
                     @"VST is a registered trademark of Steinberg Media Technologies GmbH.\n"

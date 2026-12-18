@@ -16,6 +16,8 @@ SCmapper release notes
 - About shows all its text, and says that SCmapper is not made by or affiliated with Softube, Steinberg or Apple. Times in the
   backup list and in Settings use 24 hours. "1 file" / "2 files" is written correctly in the check messages.
 - The Fix editor has one blue button (Save and check again); Complete from plugin... is a normal button.
+- Settings has a new group, Check map files, with buttons for Check Folder, Check One File and Manage Check Backups
+  (they are also in the File menu).
 
 1.0.1 - 12 December 2026
 ----------------------------
