@@ -70,14 +70,14 @@ img = Image.alpha_composite(img, edge)
 
 # the equaliser bars: 5 bars of 8 segments, big and with air around them (Dan chose this design, 18/12: variant 3 of five)
 lit = [3, 6, 8, 5, 7]
-GREEN, YELLOW, RED = (52, 199, 89), (255, 204, 0), (255, 69, 58)    # Apple's system LED colours
+GREEN, ORANGE, RED = (52, 199, 89), (242, 166, 90), (255, 69, 58)    # green and red: Apple's system LED colours; the orange is the one in Plugin Scanner's icon (Dan, 18/12)
 UNLIT = (205, 209, 216, 255)                           # a light grey that is still seen on the white tile
 BAR_W, GAP_X, SEG_H, GAP_Y, START_X, BASE_Y = 92, 34, 52, 12, 214, 262     # 5 bars and 8 segments, centred on the tile
 d = ImageDraw.Draw(img, "RGBA")
 for b in range(5):
     for j in range(8):
         if j < lit[b]:
-            col = GREEN if j < 5 else (YELLOW if j < 7 else RED); col = col + (255,)
+            col = GREEN if j < 5 else (ORANGE if j < 7 else RED); col = col + (255,)
         else:
             col = UNLIT
         x = START_X + b * (BAR_W + GAP_X); y = BASE_Y + j * (SEG_H + GAP_Y)
