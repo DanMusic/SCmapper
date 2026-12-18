@@ -7079,7 +7079,7 @@ static NSWindow* sAboutWindow = nil;
     {   // the legend: what the looks of a control mean
         struct LegItem { int kind; NSString* text; };
         const LegItem items[] = { {0, @"Not assigned"}, {1, @"Has a parameter"}, {2, @"Chosen"}, {3, @"Learn is waiting"},
-                                  {4, @"Shift function assigned"}, {5, @"Shift key"} };
+                                  {4, @"Shift function assigned"} };
         NSView* lg = [[NSView alloc] initWithFrame:NSZeroRect];
         CGFloat x = 0;
         NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:11], NSForegroundColorAttributeName: SC_SECOND };
