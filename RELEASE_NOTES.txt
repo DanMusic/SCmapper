@@ -21,6 +21,8 @@ SCmapper release notes
 - Backups of maps: Settings > Your files > Manage... (and File > Manage Map Backups...) shows how many older versions are kept,
   opens the folder in Finder, and can move all of them to the Trash.
 - The check report only names the files that have problems; the files that are fine are only counted.
+- Choosing a plugin in the Plugins list no longer jumps to the Maps list. The list stays, the open plugin is highlighted,
+  and the status line says if maps for that plugin already exist.
 
 1.0.1 - 12 December 2026
 ----------------------------

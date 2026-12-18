@@ -2899,6 +2899,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSString* _selMenuKey;         // what the first field of the SELECTED card currently lists
     NSString* _vendorMaps;         // the vendor chosen in the maps list (kept while the app runs)
     NSString* _vendorPlugs;        // the vendor chosen in the installed-plugins list
+    NSString* _pickedPluginName;   // the plugin chosen in the Plugins list (highlighted while it is open)
     NSMutableArray* _learnButtons;      // the SCKnobView controls of the page
     BOOL _learnShift;                   // Shift is on: the controls are the _Shift ones (same places on the hardware)
     SCKnobView* _learnShiftBtn;         // the Shift button of the page
@@ -4703,7 +4704,14 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     if (_plMode) {
         _plTitle.stringValue = all.count ? [NSString stringWithFormat:@"INSTALLED PLUGINS (%lu)", (unsigned long)items.count]
                                          : @"INSTALLED PLUGINS - none scanned yet";
-        [_plTable deselectAll:nil];
+        NSInteger psel = -1;                                     // the plugin that is open is highlighted
+        if (_pluginPath.length)
+            for (NSUInteger i = 0; i < items.count; i++)
+                if ([items[i][@"bundle"] isEqualToString:_pluginPath] && (!_pickedPluginName || [items[i][@"name"] isEqualToString:_pickedPluginName])) { psel = (NSInteger)i; break; }
+        if (psel >= 0) {
+            [_plTable selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)psel] byExtendingSelection:NO];
+            [_plTable scrollRowToVisible:psel];
+        } else [_plTable deselectAll:nil];
     } else {
         _plTitle.stringValue = all.count ? [NSString stringWithFormat:@"MAPS (%lu)", (unsigned long)items.count] : @"MAPS - none yet";
         NSInteger sel = -1;                                      // the map that is open is highlighted
@@ -4757,7 +4765,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     if (!_helpTexts) return;
     [_helpTexts setObject:_plMode ? @"Search the installed plugins by name or vendor." : @"Search your maps by name, vendor or file name." forKey:_plSearch];
     [_helpTexts setObject:@"Show only the plugins from one vendor." forKey:_plVendor];
-    [_helpTexts setObject:_plMode ? @"The installed VST3 plugins. Click one to open it and read its parameters. A tick means it already has a map."
+    [_helpTexts setObject:_plMode ? @"The installed VST3 plugins. Click one to open it and read its parameters. A tick means it already has a map. The plugin that is open is highlighted."
                                   : @"Your maps (the .json files in the Softube SCMaps folder). Click one to open it. The map that is open is highlighted." forKey:_plTable];
     [_helpTexts setObject:@"Open JSON: choose a .json map file yourself, for example one outside the SCMaps folder." forKey:_plJsonBtn];
 }
@@ -4843,8 +4851,16 @@ static NSWindow* sAboutWindow = nil;
         [self setStatusText:@"That plugin is no longer installed. Scan Plugins Again in Settings updates the list."];
         return;
     }
+    _pickedPluginName = pl[@"name"];
     [self openPluginAtPath:b className:pl[@"name"]];
-    if ([_pluginPath isEqualToString:b]) [self setPluginMode:NO];
+    if (![_pluginPath isEqualToString:b]) return;                // cancelled, or the plugin could not be opened
+    [self reloadPluginList];                                     // the list stays on Plugins; the open plugin is highlighted
+    NSString* cid = scNormId(pl[@"cid"] ?: @"");
+    NSInteger nMaps = 0;
+    if (cid.length) for (NSDictionary* f in scMapIndex()[@"files"]) if ([f[@"meta"][@"pid"] isEqualToString:cid]) ++nMaps;
+    if (nMaps > 0)
+        [self setStatusText:[(_statusMsg ?: @"") stringByAppendingFormat:@"   -   %ld map%@ already exist%@ for this plugin (see Maps).",
+                             (long)nMaps, nMaps == 1 ? @"" : @"s", nMaps == 1 ? @"s" : @""]];
 }
 
 - (void)scanInstalled:(id)sender {
