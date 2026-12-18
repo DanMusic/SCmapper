@@ -108,7 +108,7 @@ static std::vector<Extra> gTopExtras;   // unknown lines at the top level of an 
 // Console 1 shows this many characters of a displayName; a longer name is allowed but is cut off there.
 static const NSUInteger kMaxDisplayNameChars = 13;
 static const CGFloat kDesignW = 1294;      // design width of the editor (the middle box is kDesignW - 448 wide, see CLAUDE.md)
-static const CGFloat kDesignH = 920;       // design height of the editor (the whole window is 60 higher: the toolbar)
+static const CGFloat kDesignH = 921;       // design height of the editor (the whole window is 60 higher: the toolbar)
 static const CGFloat kMinZoom = 0.6;       // the smallest zoom of the window (the traffic lights do not scale: see the position of the page title)
 static const CGFloat kSidebarW = 196;      // sidebar width
 static const CGFloat kLeftW = 300;         // width of the left panel (the maps / plugins list)
@@ -2933,6 +2933,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     NSView* _body;                    // the area right of the sidebar
     NSView* _zoomView;                // everything in the window; frame = scaled size, bounds = design size
     NSSize _zoomDesign;               // the design size of the window content
+    BOOL _zoomReady;                  // the window has its first size: from now on the zoom is remembered
     NSView* _rootScaled;              // the editor (Maps / Plugins pages)
     NSView* _settingsPage;
     SCSideItem* _sbMaps;
@@ -3873,11 +3874,15 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     for (NSView* v in [c.subviews copy]) { [v removeFromSuperview]; [_zoomView addSubview:v]; }
     [c addSubview:_zoomView];
     c.autoresizesSubviews = NO;
-    const CGFloat k0 = MIN(1.0, MIN(vis.size.width / _zoomDesign.width, (vis.size.height - 30) / _zoomDesign.height));   // a small screen: start smaller
+    const double savedK = [[NSUserDefaults standardUserDefaults] doubleForKey:@"zoomK"];               // the zoom of the last time
+    const CGFloat maxK0 = MIN(vis.size.width / _zoomDesign.width, vis.size.height / _zoomDesign.height);
+    const CGFloat k0 = savedK > 0 ? (CGFloat)MIN((double)maxK0, savedK)
+                                  : MIN(1.0, MIN(vis.size.width / _zoomDesign.width, (vis.size.height - 30) / _zoomDesign.height));   // a small screen: start smaller
     _window.contentAspectRatio = _zoomDesign;
     _window.contentMinSize = NSMakeSize(_zoomDesign.width * MIN(kMinZoom, k0), _zoomDesign.height * MIN(kMinZoom, k0));
     [_window setContentSize:NSMakeSize(_zoomDesign.width * k0, _zoomDesign.height * k0)];
     [self applyZoom];
+    _zoomReady = YES;
     [self applyPage];
     [_window center];
 }
@@ -3914,6 +3919,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     const NSSize cs = _window.contentView.bounds.size;
     const CGFloat k = MAX(0.2, MIN(cs.width / _zoomDesign.width, cs.height / _zoomDesign.height));
     const NSSize sz = NSMakeSize(_zoomDesign.width * k, _zoomDesign.height * k);
+    if (_zoomReady && !(_window.styleMask & NSWindowStyleMaskFullScreen)) [[NSUserDefaults standardUserDefaults] setDouble:k forKey:@"zoomK"];   // remembered
     _zoomView.frame = NSMakeRect((cs.width - sz.width) / 2, (cs.height - sz.height) / 2, sz.width, sz.height);
     [_zoomView setBoundsSize:_zoomDesign];                                // the contents do not notice: they are laid out for the design size
     _zoomView.needsDisplay = YES;
@@ -4340,7 +4346,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _setZoomField.action = @selector(settingsZoomChanged:);
     [pg addSubview:_setZoomField];
     text(@"%", [NSFont systemFontOfSize:13], SC_SECOND, NSMakeRect(x + w - 16 - 14, y + 14, 14, 18));
-    [_helpTexts setObject:@"The size of the whole window in per cent. 100 is the normal size. Type a number and press Return; it cannot be smaller than 60 or larger than the screen. You can also drag the window."
+    [_helpTexts setObject:@"The size of the whole window in per cent. 100 is the normal size. Type a number and press Return; it cannot be smaller than 60 or larger than the screen. You can also drag the window. The size is remembered."
                    forKey:_setZoomField];
     y += 46 + 22;
     // Installed plugins
