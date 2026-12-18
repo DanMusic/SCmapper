@@ -107,6 +107,9 @@ static std::vector<Extra> gTopExtras;   // unknown lines at the top level of an 
 
 // Console 1 shows this many characters of a displayName; a longer name is allowed but is cut off there.
 static const NSUInteger kMaxDisplayNameChars = 13;
+static const CGFloat kDesignW = 1294;      // design width of the editor (the middle box is kDesignW - 448 wide, see CLAUDE.md)
+static const CGFloat kSidebarW = 196;      // sidebar width
+static const CGFloat kLeftW = 300;         // width of the left panel (the maps / plugins list)
 static const char* kKnobModes[] = {
     "KNOB_MODE_BIPOLAR", "KNOB_MODE_REVERSED", "KNOB_MODE_SINGLE",
     "KNOB_MODE_SPREAD", "KNOB_MODE_SPREAD_REVERSED"
@@ -2942,7 +2945,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
-    const CGFloat W = 1294, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
+    const CGFloat W = kDesignW, H = 900;                              // the natural size of the editor (the window may be bigger or a bit smaller)
     _window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                           styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                      NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
@@ -3628,7 +3631,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 }
 
 - (void)addPluginPanel:(NSView*)c W:(CGFloat)W H:(CGFloat)H {
-    const CGFloat LEFT = 300;                                    // width of the left panel
+    const CGFloat LEFT = kLeftW;                                    // width of the left panel
     scApplyAppearance();                                         // Automatic / Dark / Light (View > Appearance)
     _window.backgroundColor = SC_BG;
     {   // a box behind each section: the top bar with the title, the tabs with the table, and the fields on the right
@@ -3759,7 +3762,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 // The editor keeps its natural size (LW x H) and follows the window through the autoresizing masks of its views.
 // The toolbar and the sidebar have a fixed size and are laid out for real.
 - (void)scaleLayoutW:(CGFloat)LW H:(CGFloat)H in:(NSView*)c {
-    const CGFloat SB = 196, TB = 60;                                      // sidebar width, toolbar height
+    const CGFloat SB = kSidebarW, TB = 60;                                      // sidebar width, toolbar height
     NSView* root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, LW, H)];
     root.autoresizesSubviews = YES;
     root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -3873,7 +3876,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         vs[i].frame = NSMakeRect(x, floor((b.size.height - 32) / 2), ws[i], 32);
         x -= gaps[i];
     }
-    const CGFloat bx = 250, bw = MAX(160.0, x - bx);
+    const CGFloat bx = kSidebarW + kLeftW, bw = MAX(160.0, MIN(kDesignW - 448, x - bx - 14));   // as wide as the middle box, directly above it
     _statusBox.frame = NSMakeRect(bx, floor((b.size.height - 48) / 2), bw, 48);
     [self layoutStatusBox];
     _pageTitle.frame = NSMakeRect(84, floor((b.size.height - 20) / 2), 160, 20);
