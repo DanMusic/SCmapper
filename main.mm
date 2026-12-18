@@ -2335,6 +2335,23 @@ static NSDictionary* scMapIndex() {
     return @{ @"ids": ids, @"names": names, @"files": files };
 }
 
+// The installed plugin with this plugin id: {name, vendor, ...} or nil. Kept until the scan file changes.
+static NSDictionary* scInstalledById(NSString* pid) {
+    static NSDictionary* map = nil;
+    static NSDate* stamp = nil;
+    NSDate* md = [[[NSFileManager defaultManager] attributesOfItemAtPath:scInstalledFile() error:nil] fileModificationDate];
+    if (!map || (md && ![md isEqualToDate:stamp]) || (!md && stamp)) {
+        NSMutableDictionary* m = [NSMutableDictionary dictionary];
+        for (NSDictionary* pl in scInstalledPlugins()) {
+            NSString* idn = scNormId(pl[@"cid"] ?: @"");
+            if (idn.length) m[idn] = pl;
+        }
+        map = m;
+        stamp = md;
+    }
+    return pid.length ? map[scNormId(pid)] : nil;
+}
+
 // The maps (.json files) in the SCMaps folder: [{name, vendor, path, file}], A-Z. SCMap files are listed; other SC... files are left out for now.
 static NSArray<NSDictionary*>* scMapList() {
     NSDictionary* mi = scMapIndex();
@@ -5398,8 +5415,8 @@ static NSWindow* sAboutWindow = nil;
     reg(_resetBtn, @"Sets every value in this map (or in all maps for this plugin) back to the plugin's own default value. You choose first, and it can be undone. Console 1 sets the map's values when it loads the plugin, so this gives the plugin's normal start sound. On Comp and Shape maps External S/C is left as it is, so it keeps receiving the side-chain from Console 1.");
     reg(_completeBtn, @"Some parameters are missing id, paramId, name or value (yellow cells). This fills them in from the plugin's own parameter list - you see what will be filled in before anything changes. A missing value is suggested from the plugin's default value. The button disappears when everything is filled in.");
     reg(_saveBtn, @"Save all maps to the SCMaps folder. Greyed out when nothing has changed since the file was opened or saved. The app warns first if something looks wrong, for instance the same mapsTo used twice. Shortcut: Cmd+S.");
-    reg(_vendorLabel, @"The plugin's vendor, as the plugin reports it. It is only shown here and is not written to the file.");
-    reg(_nameLabel, @"The plugin (or the .json file) that is open.");
+    reg(_vendorLabel, @"The plugin's vendor and its name as you see it in your DAW. Only shown here: it is not written to the file.");
+    reg(_nameLabel, @"The map's displayName: what Console 1 shows for this plugin. If it is empty, the plugin's own name is shown.");
     reg(_idLabel, @"The plugin's id (pluginId) as it is written to the file.");
     reg(_statusBox, @"Help for whatever the pointer is over. Messages about what the app has just done show here for a few seconds.");
     for (NSInteger i = 0; i < 8; ++i) {                                                                // the SELECTED card
@@ -5610,14 +5627,22 @@ static NSWindow* sAboutWindow = nil;
     [self noteChange];
 }
 
-- (void)updateNameLabel {
-    if (_entries.empty()) return;
-    const Entry& e0 = _entries[_cur];
-    NSString* nm = [NSString stringWithUTF8String:(e0.displayName.empty() ? e0.pluginName : e0.displayName).c_str()];
-    if (!nm) nm = @"";
-    if (!e0.displayName.empty() && !e0.pluginName.empty())
-        nm = [NSString stringWithFormat:@"%@ (%s.vst3)", nm, e0.pluginName.c_str()];
-    _nameLabel.stringValue = nm;
+- (void)updateNameLabel { [self updateHeaderLabels]; }
+
+// The top of the middle area: the map's displayName (or the plugin's own name when there is none), and under it
+// "Vendor . the plugin's name as it is in the DAW". The .vst3 file name is not shown (it is only for the .json file).
+- (void)updateHeaderLabels {
+    if (_entries.empty()) { _vendorLabel.stringValue = @""; _nameLabel.stringValue = @"No plugin or file loaded"; return; }
+    const Entry& e = _entries[_cur];
+    NSDictionary* info = scInstalledById([NSString stringWithUTF8String:e.pluginId.c_str()] ?: @"");
+    NSString* real = [info[@"name"] description];
+    if (!real.length) real = [NSString stringWithUTF8String:e.pluginName.c_str()] ?: @"";
+    NSString* vendor = [info[@"vendor"] description];
+    if (!vendor.length) vendor = [NSString stringWithUTF8String:e.vendor.c_str()] ?: @"";
+    NSString* dn = [NSString stringWithUTF8String:e.displayName.c_str()] ?: @"";
+    _nameLabel.stringValue = dn.length ? dn : real;
+    if (dn.length) _vendorLabel.stringValue = vendor.length ? [NSString stringWithFormat:@"%@ \u00B7 %@", vendor, real] : real;
+    else _vendorLabel.stringValue = vendor;
 }
 
 - (void)refreshPanel {
@@ -6252,20 +6277,11 @@ static NSWindow* sAboutWindow = nil;
 
 - (void)refreshView {
     if (_entries.empty()) {
-        _vendorLabel.stringValue = @"";
-        _nameLabel.stringValue = @"No plugin or file loaded";
+        [self updateHeaderLabels];
         _idLabel.stringValue = @"";
     } else {
-        const Entry& e0 = _entries[_cur];
-        NSString* nm = [NSString stringWithUTF8String:(e0.displayName.empty() ? e0.pluginName : e0.displayName).c_str()];
         NSString* pid = [NSString stringWithUTF8String:_entries[_cur].pluginId.c_str()];
-        NSString* vd = [NSString stringWithUTF8String:_entries[_cur].vendor.c_str()];
-        NSString* sf = (e0.displayName.empty() || e0.pluginName.empty()) ? @"" :
-                       [NSString stringWithFormat:@"%s.vst3", e0.pluginName.c_str()];
-        _vendorLabel.stringValue = vd ? vd : @"";
-        if (!nm) nm = @"";
-        if (sf.length) nm = [NSString stringWithFormat:@"%@ (%@)", nm, sf];
-        _nameLabel.stringValue = nm;
+        [self updateHeaderLabels];
         _idLabel.stringValue = pid ? pid : @"";
     }
     [self updateSaveButton];
