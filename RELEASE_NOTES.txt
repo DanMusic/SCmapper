@@ -13,6 +13,9 @@ SCmapper release notes
 - Opening a map is faster. The map is shown first; the plugin's default values (they colour changed values blue) are read
   right afterwards and remembered in ~/Library/Application Support/SCmapper/defaults, so a plugin is loaded for this only once,
   until it is updated.
+- About shows all its text, and says that SCmapper is not made by or affiliated with Softube, Steinberg or Apple. Times in the
+  backup list and in Settings use 24 hours. "1 file" / "2 files" is written correctly in the check messages.
+- The Fix editor has one blue button (Save and check again); Complete from plugin... is a normal button.
 
 1.0.1 - 12 December 2026
 ----------------------------

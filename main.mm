@@ -2445,6 +2445,12 @@ static NSString* scBackupDir(NSString* fileName) {
     [[NSFileManager defaultManager] createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
     return d;
 }
+static NSDateFormatter* scShownStamp() {                      // the time as shown to the user: 12 Dec 2026 at 12:36
+    NSDateFormatter* df = [NSDateFormatter new];
+    df.dateFormat = @"d MMM yyyy 'at' HH:mm";
+    df.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    return df;
+}
 static NSDateFormatter* scBackupStamp() {
     NSDateFormatter* df = [NSDateFormatter new];
     df.dateFormat = @"yyyyMMdd-HHmmss";
@@ -4501,9 +4507,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         [bad sortUsingSelector:@selector(caseInsensitiveCompare:)];
         _unreadBundles = bad;
         _setScanFound.stringValue = [NSString stringWithFormat:@"%ld in %lu files", (long)count, (unsigned long)bundles.count];
-        NSDateFormatter* df = [NSDateFormatter new];
-        df.dateStyle = NSDateFormatterMediumStyle;
-        df.timeStyle = NSDateFormatterShortStyle;
+        NSDateFormatter* df = scShownStamp();
         const double t = [root[@"scanned"] doubleValue];
         _setScanWhen.stringValue = t > 0 ? [df stringFromDate:[NSDate dateWithTimeIntervalSince1970:t]] : @"-";
     }
@@ -4660,21 +4664,25 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
 static NSWindow* sAboutWindow = nil;
 - (void)showAbout:(id)sender {
     if (sAboutWindow) { [NSApp activateIgnoringOtherApps:YES]; [sAboutWindow makeKeyAndOrderFront:nil]; return; }
-    const CGFloat W = 460, pad = 28, tw = W - 2 * pad;
+    const CGFloat W = 500, pad = 28, tw = W - 2 * pad;
     NSDictionary* info = [NSBundle mainBundle].infoDictionary;
     NSString* ver = [NSString stringWithFormat:@"Version %@", info[@"CFBundleShortVersionString"] ?: @""];
     NSMutableParagraphStyle* ps = [NSMutableParagraphStyle new];
     ps.alignment = NSTextAlignmentCenter;
     NSString* txt = @"SCmapper makes map files for Softube Console 1 from VST3 plugins. Free software under the MIT License.\n\n"
-                    @"SCmapper is not made by or affiliated with Softube. Softube and Console 1 are trademarks of Softube AB.\n\n"
-                    @"Uses the Steinberg VST 3 SDK (MIT License, Copyright (c) 2026 Steinberg Media Technologies GmbH).\n"
+                    @"SCmapper is not made by or affiliated with Softube, Steinberg or Apple.\n\n"
+                    @"Softube and Console 1 are trademarks of Softube AB.\n"
                     @"VST is a registered trademark of Steinberg Media Technologies GmbH.\n"
-                    @"Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.";
+                    @"Mac and macOS are trademarks of Apple Inc., registered in the U.S. and other countries and regions.\n\n"
+                    @"Uses the Steinberg VST 3 SDK (MIT License).\n"
+                    @"Copyright (c) 2026 Steinberg Media Technologies GmbH.";
     NSDictionary* at = @{ NSFontAttributeName: [NSFont systemFontOfSize:12], NSForegroundColorAttributeName: [NSColor secondaryLabelColor],
                           NSParagraphStyleAttributeName: ps };
     NSAttributedString* credits = [[NSAttributedString alloc] initWithString:txt attributes:at];
-    const CGFloat ch = ceil([credits boundingRectWithSize:NSMakeSize(tw, 10000)
-                                                  options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading].size.height) + 4;
+    NSTextField* probe = [NSTextField labelWithAttributedString:credits];      // measured like the real label (its text area is a little narrower than its frame)
+    probe.maximumNumberOfLines = 0;
+    probe.lineBreakMode = NSLineBreakByWordWrapping;
+    const CGFloat ch = ceil([probe.cell cellSizeForBounds:NSMakeRect(0, 0, tw, 10000)].height) + 8;
     const CGFloat H = pad + 96 + 10 + 26 + 4 + 18 + 4 + 18 + 16 + ch + pad;
     NSWindow* w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H)
                                               styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable)
@@ -4839,8 +4847,9 @@ static NSWindow* sAboutWindow = nil;
         only ? @"File" : @"Folder", only ? [dir stringByAppendingPathComponent:only] : dir,
         (unsigned long)files.count, files.count == 1 ? @"" : @"s", (unsigned long)okList.count, (unsigned long)nBad];
     if (commaFiles.count)
-        [report appendFormat:@"%lu extra comma(s) right before } or ] in %lu file(s) - the button \"Fix commas...\" removes them.\n\n",
-         (unsigned long)commaTotal, (unsigned long)commaFiles.count];
+        [report appendFormat:@"%lu extra comma%@ right before } or ] in %lu file%@ - the button \"Fix commas...\" removes %@.\n\n",
+         (unsigned long)commaTotal, commaTotal == 1 ? @"" : @"s", (unsigned long)commaFiles.count, commaFiles.count == 1 ? @"" : @"s",
+         commaTotal == 1 ? @"it" : @"them"];
     if (nBad > 0) [report appendFormat:@"FILES WITH PROBLEMS\n\n%@", bad];
     if (okList.count > 0) [report appendFormat:@"WITHOUT PROBLEMS\n%@\n", [okList componentsJoinedByString:@"\n"]];
     [report appendString:@"\nNothing has been changed in any file."];
@@ -4906,9 +4915,7 @@ static NSWindow* sAboutWindow = nil;
     NSArray<NSString*>* runs = [[fm contentsOfDirectoryAtPath:root error:nil] sortedArrayUsingSelector:@selector(compare:)];
     NSDateFormatter* parse = [NSDateFormatter new];
     parse.dateFormat = @"yyyyMMdd-HHmmss";
-    NSDateFormatter* show = [NSDateFormatter new];
-    show.dateStyle = NSDateFormatterMediumStyle;
-    show.timeStyle = NSDateFormatterShortStyle;
+    NSDateFormatter* show = scShownStamp();
     NSMutableArray<NSString*>* lines = [NSMutableArray array];
     NSUInteger totalFiles = 0;
     unsigned long long totalBytes = 0;
@@ -5017,7 +5024,8 @@ static NSWindow* sAboutWindow = nil;
     NSMutableString* msg = [NSMutableString stringWithFormat:@"Removed %lu extra comma%@ in %lu file%@.\n\nThe originals are saved in ~/Library/Application Support/SCmapper/CheckBackups. When you have tested the files, File > Manage Check Backups... removes them.",
                             (unsigned long)removedTotal, removedTotal == 1 ? @"" : @"s", (unsigned long)fixedFiles, fixedFiles == 1 ? @"" : @"s"];
     if (stillBad.count) {
-        [msg appendFormat:@"\n\n%lu of these files still have other problems (the check is shown again next - use Fix problems... there):\n", (unsigned long)stillBad.count];
+        [msg appendFormat:@"\n\n%lu of these files still %@ other problems (the check is shown again next - use Fix problems... there):\n",
+         (unsigned long)stillBad.count, stillBad.count == 1 ? @"has" : @"have"];
         for (NSUInteger i = 0; i < stillBad.count && i < 15; ++i) [msg appendFormat:@"%@\n", stillBad[i]];
         if (stillBad.count > 15) [msg appendString:@"..."];
     }
@@ -5383,7 +5391,6 @@ static NSWindow* sAboutWindow = nil;
         compB.frame = NSMakeRect(W - M - 190, H - M - 24, 190, 28);
         compB.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
         compB.enabled = canComplete;
-        compB.bezelColor = canComplete ? SC_ACCENT : nil;          // stands out when it can be used
         [cv addSubview:compB];
         __weak id ws = self;
         __weak NSButton* wComp = compB;
@@ -5498,7 +5505,7 @@ static NSWindow* sAboutWindow = nil;
         if (clean && [changedFiles containsObject:@(i)]) ++fixedCount;
         if (!clean) ++leftCount;
     }
-    NSString* st = [NSString stringWithFormat:@"Fix finished: %lu file(s) corrected, %lu still with problems.", (unsigned long)fixedCount, (unsigned long)leftCount];
+    NSString* st = [NSString stringWithFormat:@"Fix finished: %lu file%@ corrected, %lu still with problems.", (unsigned long)fixedCount, fixedCount == 1 ? @"" : @"s", (unsigned long)leftCount];
     if (changedFiles.count) st = [st stringByAppendingString:@" The originals are saved (File > Manage Check Backups... removes them)."];
     [self setStatusText:st];
     if (!stop && leftCount > 0) {                                        // the editor did not close because of an error: say what is left
@@ -5580,15 +5587,6 @@ static NSWindow* sAboutWindow = nil;
     _helpBtn.autoresizingMask = NSViewMinYMargin;
     _helpBtn.hidden = YES;                                       // the help switch is in Settings now
     [c addSubview:_helpBtn];
-    {   // a small grey line above the buttons of the top bar
-        NSTextField* disc = [NSTextField labelWithString:@"SCmapper is not made by or affiliated with Softube."];
-        disc.font = [NSFont systemFontOfSize:11];
-        disc.textColor = [NSColor tertiaryLabelColor];
-        disc.frame = NSMakeRect(22, H - 30, 360, 14);
-        disc.autoresizingMask = NSViewMinYMargin;
-        (void)disc;                                              // the "not affiliated" line is in About and the guide
-    }
-
     _helpLabel = [NSTextField wrappingLabelWithString:@""];          // lives in the toolbar's status field (layoutStatusBox)
     _helpLabel.font = [NSFont systemFontOfSize:11];
     _helpLabel.textColor = SC_SECOND;
