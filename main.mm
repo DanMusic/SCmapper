@@ -3007,16 +3007,14 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     [c addSubview:_completeBtn];
 
     _resetBtn = [NSButton buttonWithTitle:@"Reset values to defaults..." target:self action:@selector(resetValuesToPlugin:)];
-    _resetBtn.controlSize = NSControlSizeSmall;
-    _resetBtn.font = [NSFont systemFontOfSize:11];
+    _resetBtn.font = [NSFont systemFontOfSize:13];
     _resetBtn.frame = NSMakeRect(W - 20 - 150, H - 117, 150, 22);
     _resetBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     _resetBtn.enabled = NO;
     [_rightHost addSubview:_resetBtn];
 
     _restoreBtn = [NSButton buttonWithTitle:@"Restore from backup..." target:self action:@selector(restoreBackup:)];
-    _restoreBtn.controlSize = NSControlSizeSmall;
-    _restoreBtn.font = [NSFont systemFontOfSize:11];
+    _restoreBtn.font = [NSFont systemFontOfSize:13];
     _restoreBtn.frame = NSMakeRect(W - 328, H - 117, 150, 22);
     _restoreBtn.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     _restoreBtn.enabled = NO;
@@ -3192,6 +3190,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     _estimateCurvesCheck = [[NSSwitch alloc] initWithFrame:NSMakeRect(panelX, H - 508 - panelDy, 38, 22)];
     _estimateCurvesCheck.target = self; _estimateCurvesCheck.action = @selector(estimateChanged:);
+    _estimateCurvesCheck.controlSize = NSControlSizeSmall; [_estimateCurvesCheck sizeToFit];
     { NSTextField* cl = [NSTextField labelWithString:@"estimateDisplayCurves"]; cl.font = [NSFont systemFontOfSize:13]; cl.textColor = SC_TEXT;
       if (!_chkLabels) _chkLabels = [NSMutableArray array];
       [_chkLabels addObject:cl]; [_rightHost addSubview:cl]; }
@@ -3201,6 +3200,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     _estimateGrCheck = [[NSSwitch alloc] initWithFrame:NSMakeRect(panelX, H - 534 - panelDy, 38, 22)];
     _estimateGrCheck.target = self; _estimateGrCheck.action = @selector(estimateChanged:);
+    _estimateGrCheck.controlSize = NSControlSizeSmall; [_estimateGrCheck sizeToFit];
     { NSTextField* cl = [NSTextField labelWithString:@"estimateGrMeter"]; cl.font = [NSFont systemFontOfSize:13]; cl.textColor = SC_TEXT;
       if (!_chkLabels) _chkLabels = [NSMutableArray array];
       [_chkLabels addObject:cl]; [_rightHost addSubview:cl]; }
@@ -3210,6 +3210,7 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     _fakeThresholdCheck = [[NSSwitch alloc] initWithFrame:NSMakeRect(panelX, H - 560 - panelDy, 38, 22)];
     _fakeThresholdCheck.target = self; _fakeThresholdCheck.action = @selector(fakeThresholdChanged:);
+    _fakeThresholdCheck.controlSize = NSControlSizeSmall; [_fakeThresholdCheck sizeToFit];
     { NSTextField* cl = [NSTextField labelWithString:@"FakeThreshold"]; cl.font = [NSFont systemFontOfSize:13]; cl.textColor = SC_TEXT;
       if (!_chkLabels) _chkLabels = [NSMutableArray array];
       [_chkLabels addObject:cl]; [_rightHost addSubview:cl]; }
@@ -4018,17 +4019,17 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     const CGFloat pad = 8, cw = b.size.width - 2 * pad, rowH = 30, lx = pad + 12, lw = 136, cx = pad + 150, ccw = cw - 150 - 12;
     CGFloat y = b.size.height - pad;
     const CGFloat bw = floor((cw - 8) / 2);
-    _restoreBtn.frame = NSMakeRect(pad, y - 22, bw, 22);
-    _resetBtn.frame = NSMakeRect(pad + bw + 8, y - 22, cw - bw - 8, 22);
-    y -= 32;
+    _restoreBtn.frame = NSMakeRect(pad, y - 24, bw, 24);
+    _resetBtn.frame = NSMakeRect(pad + bw + 8, y - 24, cw - bw - 8, 24);
+    y -= 34;
 
     // ---- SELECTED card
-    const CGFloat selH = 12 + 20 + 18 + 10 + 8 * rowH + 6;
+    const CGFloat selH = 12 + 20 + 12 + 8 * rowH + 6;
     _selCard.frame = NSMakeRect(pad, y - selH, cw, selH);
     _selTitle.frame = NSMakeRect(lx, y - 12 - 20, cw - 24 - 72, 20);
     _learnPill.frame = NSMakeRect(pad + cw - 12 - 64, y - 12 - 22, 64, 22);
-    _selSub.frame = NSMakeRect(lx, y - 12 - 20 - 18, cw - 24, 17);
-    CGFloat ry = y - 12 - 20 - 18 - 10;
+    _selSub.hidden = YES;                                        // the title is one line now: id N \u2013 name
+    CGFloat ry = y - 12 - 20 - 12;
     for (NSInteger i = 0; i < 8; ++i) {
         const CGFloat top = ry - i * rowH;
         NSView* c = _selControls[(NSUInteger)i];
@@ -4062,7 +4063,8 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     CGFloat cy = my - 7 * rowH - 2;
     NSArray<NSView*>* checks = @[ _estimateCurvesCheck, _estimateGrCheck, _fakeThresholdCheck ];
     for (NSUInteger k = 0; k < checks.count; ++k) {
-        checks[k].frame = NSMakeRect(cx + ccw - 38, cy - 26, 38, 22);
+        const NSSize ss = checks[k].frame.size;
+        checks[k].frame = NSMakeRect(cx + ccw - ss.width, cy - 15 - ss.height / 2, ss.width, ss.height);
         _chkLabels[k].frame = NSMakeRect(lx, cy - 24, cw - 24 - 50, 18);
         cy -= rowH;
     }
@@ -4106,21 +4108,19 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     }
     // ---- title and the line under it
     if (ctl) {
-        _selTitle.stringValue = ctlChosen ? _ctlSel : (_entries.empty() ? @"No map open" : @"Nothing selected");
-        if (!ctlChosen) _selSub.stringValue = _entries.empty() ? @"Open a map or choose a plugin." : @"Click a Console 1 control.";
-        else if (!has) _selSub.stringValue = @"Not used. Choose a parameter, or press Learn.";
-        else _selSub.stringValue = [NSString stringWithFormat:@"id %lld \u00B7 %@", fake ? fakeThresholdId(_entries[_cur]) : p->id,
-                                    fake ? @"FakeThreshold" : ([NSString stringWithUTF8String:p->name.c_str()] ?: @"")];
+        if (!ctlChosen) _selTitle.stringValue = _entries.empty() ? @"No map open" : @"Nothing selected";
+        else if (!has) _selTitle.stringValue = [_ctlSel stringByAppendingString:@" \u2013 not used"];
+        else {
+            NSString* nm = fake ? @"FakeThreshold" : ([NSString stringWithUTF8String:p->name.c_str()] ?: @"");
+            _selTitle.stringValue = [NSString stringWithFormat:@"%@ \u00B7 id %lld \u2013 %@", _ctlSel, fake ? fakeThresholdId(_entries[_cur]) : p->id, nm];
+        }
     } else if (!has) {
         _selTitle.stringValue = _entries.empty() ? @"No map open" : @"Nothing selected";
-        _selSub.stringValue = _entries.empty() ? @"Open a map or choose a plugin." : @"Click a row in the table.";
     } else {
-        NSString* nm = [NSString stringWithUTF8String:p->name.c_str()] ?: @"";
-        _selTitle.stringValue = fake ? @"FakeThreshold" : (nm.length ? nm : @"(no name)");
-        auto it = gParamType.find(p->paramId);
-        NSString* pt = (fake || it == gParamType.end()) ? nil : [NSString stringWithUTF8String:it->second.c_str()];
-        _selSub.stringValue = [NSString stringWithFormat:@"id %lld%@", fake ? fakeThresholdId(_entries[_cur]) : p->id, pt.length ? [@" \u00B7 " stringByAppendingString:pt] : @""];
+        NSString* nm = fake ? @"FakeThreshold" : ([NSString stringWithUTF8String:p->name.c_str()] ?: @"");
+        _selTitle.stringValue = [NSString stringWithFormat:@"id %lld \u2013 %@", fake ? fakeThresholdId(_entries[_cur]) : p->id, nm.length ? nm : @"(no name)"];
     }
+    _selSub.stringValue = @"";
     // ---- first field
     if (ctl) {
         NSString* key = @"";
