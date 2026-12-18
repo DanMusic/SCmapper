@@ -2686,8 +2686,10 @@ static NSImage* scSideIcon(NSString* kind) {
         }
     }
     if (self.shiftDot && !off) {                                     // this place also has a Shift function
-        const CGFloat r = self.bare ? 2.5 : 4;
-        NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cx + R * 0.72 - r, cy + R * 0.72 - r, r * 2, r * 2)];
+        const CGFloat r = self.bare ? 2.5 : 4.5;
+        const CGFloat rimW = key ? 3 * f : MAX(1.4, 4.5 * f);                       // the dot is outside the ring, with a little air
+        const CGFloat dd = (R + rimW / 2 + (self.bare ? 1.0 : 3.0) + r) * 0.7071;
+        NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cx + dd - r, cy + dd - r, r * 2, r * 2)];
         [scHex(0xF2A65A) setFill]; [dot fill];
         dot.lineWidth = 1.2; [SC_PANEL setStroke]; [dot stroke];
     }
@@ -7008,7 +7010,7 @@ static NSWindow* sAboutWindow = nil;
         return false;
     };
 
-    const CGFloat padX = 18, cellW = 140, mainH = 86, pitch = 110, headH = 12, footH = 6;
+    const CGFloat padX = 18, cellW = 130, mainH = 86, pitch = 130, headH = 12, footH = 6;   // pitch = cellW: rows as far apart as columns
     const double lastLevel = 3.5 + (extra > 0 ? 1 + floor((extra - 1) / 4.0) : 0);
     const CGFloat pw = padX * 2 + 4 * cellW;
     const CGFloat ph = headH + (CGFloat)lastLevel * pitch + mainH + footH;
