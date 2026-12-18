@@ -3928,7 +3928,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [_helpTexts setObject:@"Your maps: the .json files in the Softube SCMaps folder. Click one to open it." forKey:_sbMaps];
     [_helpTexts setObject:@"Your installed VST3 plugins. Click one to make a map for it." forKey:_sbPlugins];
     [_helpTexts setObject:@"Appearance, window size, plugin scan, help, your folders and the check tools for .json files. Shortcut: Cmd+," forKey:_sbSettings];
-    [_helpTexts setObject:@"Open the guide in your browser. Shortcut: Cmd+?" forKey:_sbGuide];
+    [_helpTexts setObject:@"Open the guide in your browser. Its shortcut is in the Help menu." forKey:_sbGuide];
     [self updateSidebarCounts];
 
     void (^fit)(void) = ^{
@@ -5914,7 +5914,7 @@ static NSWindow* sAboutWindow = nil;
     reg(_viewSwitch, @"Controls: the Console 1 controls of this map. Parameters: the table with all the plugin's parameters. Both show the same map.");
     reg(_learnPill, @"Learn: click a Console 1 control, then move the matching control in the plugin window (it opens for you) and that parameter gets it. Values are not changed. Option-click clears a control.");
     reg(_guiBtn, @"Open or close the plugin's own window. A control moved there changes the value in the table, and the other way round. Shortcut: Cmd+G.");
-    reg(_helpBtn, @"Turn this help line on or off. Shortcut: Cmd+/.");
+    reg(_helpBtn, @"Turn this help line on or off.");
     reg(_undoBtn, @"Undo the last change. Shortcut: Cmd+Z.");
     reg(_redoBtn, @"Redo the change you just undid. Shortcut: Shift+Cmd+Z.");
     reg(_restoreBtn, @"Open an earlier version of this map (the newest 20 are kept each time you save over it). Nothing on disk changes until you press Save.");
