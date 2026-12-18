@@ -45,6 +45,7 @@ SCmapper release notes
 - The parameter table allows one selected row at a time, and its columns cannot be dragged.
 - Scan Plugins Again tries plugin files again that could not be read before. A damaged plugin list no longer crashes the app.
 - Undo keeps the last 200 steps.
+- Changing the mapType in the MAP card shows the controls of the new mapType in the Controls view at once.
 - File > Open JSON is now Cmd+O (it was Shift+Cmd+O; Open Plugin, which had Cmd+O, is gone).
 - Check Folder and Check One File also find a second meter with a mapsTo line, a meter mapsTo in a map that is not Comp or Shape,
   ids above 999 and a FakeThreshold id above 999 (Console 1 reports an error for those).

@@ -6628,6 +6628,8 @@ static NSWindow* sAboutWindow = nil;
     }
     [self refreshExtraPanel];                              // estimateGrMeter is only possible with Comp
     [self refreshMeters];
+    if (_learnOn && mapsToItems([self currentMapTypeIndex]).empty()) [self setLearnOn:NO];     // the new mapType has no Console 1 controls to learn
+    [self rebuildLearnPanelIfOpen];                        // the Controls view shows the controls of the NEW mapType at once
     [_table reloadData];
     [self noteChange];
 }
