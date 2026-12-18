@@ -3629,17 +3629,17 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 - (NSString*)helpForColumnId:(NSString*)ident {
     static NSDictionary* d = nil;
     if (!d) d = @{
-        @"id": @"Number of the parameter in this map, counted from 0. Use \"last id\" (top right) to cut the list short.",
+        @"id": @"The parameter's number in this map, counted from 0. Use \"last id\" in the MAP card to cut the list short.",
         @"name": @"The parameter's name as the plugin reports it. Read only.",
         @"mapsTo": @"Which Console 1 control moves this parameter. The choices depend on the mapType. Each choice can only be used once per map.",
-        @"displayName": [NSString stringWithFormat:@"Optional short label for this parameter that Console 1 can show on its display. Console 1 shows at most %lu characters: a longer name is allowed, but the rest is cut off there (you get a reminder, and the cell turns yellow). It does not have to be unique.", (unsigned long)kMaxDisplayNameChars],
-        @"value": @"The parameter's value, 0 to 1. Click and type, or drag up and down with the mouse. With the plugin GUI open the two follow each other. Esc cancels what you are typing. A value in blue is different from the plugin's own default value.",
-        @"minValue": @"Optional (0 to 1, max 6 decimals). Can be used alone: maxValue then counts as 1.0. The value is placed inside the range, so value 0.5 with minValue 0.6 becomes 0.8 (halfway between 0.6 and 1.0). To flip the direction, fill in both and set minValue above maxValue.",
-        @"maxValue": @"Optional (0 to 1, max 6 decimals). Can be used alone: minValue then counts as 0.0. The value is placed inside the range, so value 0.5 with maxValue 0.4 becomes 0.2 (halfway between 0.0 and 0.4). To flip the direction, fill in both and set minValue above maxValue.",
+        @"displayName": [NSString stringWithFormat:@"Optional short label that Console 1 shows on its display, at most %lu characters (a longer one is cut off there, and the cell turns yellow). It does not have to be unique.", (unsigned long)kMaxDisplayNameChars],
+        @"value": @"The parameter's value, 0 to 1. Type it or drag up and down. With the plugin window open the two follow each other. Blue = different from the plugin's default. Esc cancels typing.",
+        @"minValue": @"Optional, 0 to 1. With maxValue it sets the range the value is placed in (value 0.5 with minValue 0.6 becomes 0.8). To flip the direction, fill in both with minValue above maxValue.",
+        @"maxValue": @"Optional, 0 to 1. With minValue it sets the range the value is placed in (value 0.5 with maxValue 0.4 becomes 0.2). To flip the direction, fill in both with minValue above maxValue.",
         @"knobMode": @"Optional: how Console 1's knob acts on this parameter (BIPOLAR, REVERSED, SINGLE, SPREAD or SPREAD_REVERSED). Empty = the line is left out.",
         @"guiQuantization": @"Optional whole number from 2 to 15, for stepped parameters (the number of positions). Empty = the line is left out.",
         @"paramType": @"What kind of parameter the plugin says it is (Float, Toggle, Discrete, List ...). Read from the plugin only, never saved. With an opened .json it appears when you open the plugin GUI.",
-        @"setValueForDisplay": @"setValueForDisplay: the value (0.0 to 1.0) Console 1 sets when it builds its display. Choose 0.0, 1.0 or \"Enter own value...\"; on compressors set External S/C to 0.0. Empty = left out. A wrong value is yellow and blocks saving.",
+        @"setValueForDisplay": @"setValueForDisplay: the value (0.0 to 1.0) Console 1 uses when it builds its display. Pick 0.0, 1.0 or \"Enter own value...\". On compressors set External S/C to 0.0. Empty = left out.",
         @"mCheck": @"Tick the meter that should be used as the map's meter reduction (adds mapsTo). Only one meter per map can be ticked.",
         @"mId": @"Number of the meter in this map.",
         @"mName": @"Name of the meter. Read from the plugin, but it can be edited (Comp and Shape maps only).",
@@ -3912,9 +3912,9 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _sbPlugins = mk(@"Plugins", @"plug", 78, NO, ^{ [ws selectPage:1]; });
     _sbSettings = mk(@"Settings", @"gear", 130, NO, ^{ [ws selectPage:2]; });
     _sbGuide = mk(@"Guide", @"guide", 0, YES, ^{ [ws openGuide:nil]; });
-    [_helpTexts setObject:@"Your maps: the .json files in the Softube SCMaps folder. Click one in the list to open it." forKey:_sbMaps];
-    [_helpTexts setObject:@"The installed VST3 plugins. Choose one in the list to make a map for it." forKey:_sbPlugins];
-    [_helpTexts setObject:@"Appearance (Automatic, Dark or Light), the help hints and shortcuts to your folders. Shortcut: Cmd+," forKey:_sbSettings];
+    [_helpTexts setObject:@"Your maps: the .json files in the Softube SCMaps folder. Click one to open it." forKey:_sbMaps];
+    [_helpTexts setObject:@"Your installed VST3 plugins. Click one to make a map for it." forKey:_sbPlugins];
+    [_helpTexts setObject:@"Appearance, window size, plugin scan, help, your folders and the check tools for .json files. Shortcut: Cmd+," forKey:_sbSettings];
     [_helpTexts setObject:@"Open the guide in your browser. Shortcut: Cmd+?" forKey:_sbGuide];
     [self updateSidebarCounts];
 
@@ -4465,7 +4465,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _setZoomField.action = @selector(settingsZoomChanged:);
     [pg addSubview:_setZoomField];
     text(@"%", [NSFont systemFontOfSize:13], SC_SECOND, NSMakeRect(x + w - 16 - 14, y + 14, 14, 18));
-    [_helpTexts setObject:@"The size of the whole window in per cent. 100 is the normal size. Type a number and press Return; it cannot be smaller than 60 or larger than the screen. You can also drag the window. The size is remembered."
+    [_helpTexts setObject:@"Window size in per cent, from 60 up to the screen. Type a number and press Return, drag the window, or use View > Zoom In / Zoom Out. The size is remembered."
                    forKey:_setZoomField];
     y += 46 + 22;
     // Installed plugins
@@ -4523,8 +4523,8 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     NSButton* b2 = [NSButton buttonWithTitle:@"Manage..." target:self action:@selector(manageMapBackups:)];
     b2.frame = NSMakeRect(x + w - 16 - 112, y + 54, 112, 30);
     [pg addSubview:b2];
-    [_helpTexts setObject:@"Open the SCMaps folder in Finder. There you can copy the maps for your own backup, or delete one. Console 1 reads every .json file in that folder, so do not put other files there." forKey:b1];
-    [_helpTexts setObject:@"See the older versions kept when you save over a map, show them in Finder or move them all to the Trash. File > Restore from Backup... brings one back into the editor." forKey:b2];
+    [_helpTexts setObject:@"Open the SCMaps folder in Finder, to back up or delete maps. Console 1 reads every .json file there, so do not put other files in it." forKey:b1];
+    [_helpTexts setObject:@"The older versions kept when you save over a map: see how many, open them in Finder or move them all to the Trash. File > Restore from Backup... brings one back." forKey:b2];
     {   // second column: the check tools, the same as File > Check ... (Check Folder, Check One File, Manage Check Backups)
         const CGFloat x2 = x + w + 28, w2 = MIN(w, pg.bounds.size.width - x2 - 28);
         CGFloat y2 = 94;
@@ -4810,7 +4810,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     if (!_helpTexts) return;
     [_helpTexts setObject:_plMode ? @"Search the installed plugins by name or vendor." : @"Search your maps by name, vendor or file name." forKey:_plSearch];
     [_helpTexts setObject:@"Show only the plugins from one vendor." forKey:_plVendor];
-    [_helpTexts setObject:_plMode ? @"The installed VST3 plugins. Click one to open it and read its parameters. A tick means it already has a map. The plugin that is open is highlighted."
+    [_helpTexts setObject:_plMode ? @"Your installed VST3 plugins. Click one to read its parameters and start a map. A tick means a map already exists for it. The open plugin is highlighted."
                                   : @"Your maps (the .json files in the Softube SCMaps folder). Click one to open it. The map that is open is highlighted." forKey:_plTable];
     [_helpTexts setObject:@"Open JSON: choose a .json map file yourself, for example one outside the SCMaps folder." forKey:_plJsonBtn];
 }
@@ -5761,47 +5761,47 @@ static NSWindow* sAboutWindow = nil;
     void (^reg)(id, NSString*) = ^(id v, NSString* t) { if (v) [self->_helpTexts setObject:t forKey:v]; };
     reg(_openJsonBtn, @"Open an existing .json mapping file to edit it. Nothing in the file changes until you save. Shortcut: Shift+Cmd+O.");
     reg(_filterField, @"Show only the table rows that match the text (id, name, displayName, mapsTo). Cmd+F jumps here, Esc clears it.");
-    reg(_viewSwitch, @"Controls: the Console 1 controls of this map's mapType, where you click a control and see which parameter it has. Parameters: the table of all parameters.");
-    reg(_learnPill, @"Learn: click a Console 1 control, then move the matching control in the plugin window, and the parameter you moved gets that mapsTo. While Learn is on, the values in the table are not changed, and the plugin's controls go back to them when Learn is turned off. Option-click a control to clear it. Needs the plugin GUI, which is opened for you.");
-    reg(_guiBtn, @"Open or close the plugin's own window. Moving a control there changes the value in the table, and the other way round. With an opened .json the app looks for the plugin in the VST3 folders. Shortcut: Cmd+G.");
+    reg(_viewSwitch, @"Controls: the Console 1 controls of this map. Parameters: the table with all the plugin's parameters. Both show the same map.");
+    reg(_learnPill, @"Learn: click a Console 1 control, then move the matching control in the plugin window (it opens for you) and that parameter gets it. Values are not changed. Option-click clears a control.");
+    reg(_guiBtn, @"Open or close the plugin's own window. A control moved there changes the value in the table, and the other way round. Shortcut: Cmd+G.");
     reg(_helpBtn, @"Turn this help line on or off. Shortcut: Cmd+/.");
     reg(_undoBtn, @"Undo the last change. Shortcut: Cmd+Z.");
     reg(_redoBtn, @"Redo the change you just undid. Shortcut: Shift+Cmd+Z.");
-    reg(_restoreBtn, @"Go back to an earlier version of this map. Every time a changed map is saved over the old file, the old version is kept (the newest 20). You choose a version, it opens in the editor, and nothing on disk changes until you press Save.");
-    reg(_resetBtn, @"Sets every value in this map (or in all maps of this plugin) back to the plugin's own default. You choose first, and it can be undone. External S/C on Comp and Shape maps is left as it is.");
-    reg(_completeBtn, @"Some parameters are missing id, paramId, name or value (yellow cells). This fills them in from the plugin's own parameter list - you see what will be filled in before anything changes. A missing value is suggested from the plugin's default value. The button disappears when everything is filled in.");
-    reg(_saveBtn, @"Save all maps to the SCMaps folder. Greyed out when nothing has changed since the file was opened or saved. The app warns first if something looks wrong, for instance the same mapsTo used twice. Shortcut: Cmd+S.");
-    reg(_vendorLabel, @"The plugin's vendor and its name as you see it in your DAW. Both are only known when the plugin is installed: without it you only see what the map file itself holds. Only shown here, not written to the file.");
-    reg(_nameLabel, @"The map's displayName: what Console 1 shows for this plugin. If it is empty, the plugin's own name is shown (the full name and the vendor line below need the plugin to be installed).");
+    reg(_restoreBtn, @"Open an earlier version of this map (the newest 20 are kept each time you save over it). Nothing on disk changes until you press Save.");
+    reg(_resetBtn, @"Set the values of this map (or of all maps of this plugin) back to the plugin's defaults. You choose first, and Undo works. External S/C is left alone on Comp and Shape.");
+    reg(_completeBtn, @"Fill in what is missing (yellow cells: id, paramId, name or value) from the plugin's parameter list. You see the changes first. A missing value becomes the plugin's default.");
+    reg(_saveBtn, @"Save all maps in this file to the SCMaps folder. Greyed out when nothing has changed. You get a warning first if something looks wrong, such as the same mapsTo twice. Shortcut: Cmd+S.");
+    reg(_vendorLabel, @"The plugin's vendor and its name as your DAW shows it. They are only known when the plugin is installed, and they are not written to the file.");
+    reg(_nameLabel, @"The map's displayName: what Console 1 shows for this plugin. Empty = the plugin's own name. You change it in the MAP card on the right.");
     reg(_idLabel, @"The plugin's id (pluginId) as it is written to the file.");
     reg(_statusBox, @"Help for whatever the pointer is over. Messages about what the app has just done show here for a few seconds.");
     for (NSInteger i = 0; i < 8; ++i) {                                                                // the SELECTED card
         NSString* t = [self helpForColumnId:kSelIdents[i]];
         if (t) reg(_selControls[(NSUInteger)i], t);
     }
-    reg(_selTitle, @"The parameter that is chosen in the table (Parameters) or the Console 1 control that is chosen (Controls). Everything below can be changed for it.");
+    reg(_selTitle, @"The parameter (Parameters) or the Console 1 control (Controls) you chose. The fields below change it.");
     reg(_selSub, @"The parameter's id and type, as the plugin reports them.");
     reg(_plusBtn, @"Add a new map. You choose its mapType first, then whether it starts from the plugin's defaults or from the shown map's values.");
     reg(_mapCopyBtn, @"Copy everything in this map. Paste map keeps the target map's mapName and displayName.");
     reg(_mapPasteBtn, @"Replace everything in this map (except its mapName and displayName) with the copied map.");
     reg(_tabScroll, @"One tab per map. Scroll sideways when there are many.");
-    reg(_lastIdLabel, @"last id: only parameters up to this id are shown and saved (999 is the most Console 1 can use, 998 with FakeThreshold). Type, drag or use the arrows. Locked when FakeThreshold is on.");
-    reg(_lastIdField, @"last id: only parameters up to this id are shown and saved (999 is the most Console 1 can use, 998 with FakeThreshold). Type, drag or use the arrows. Locked when FakeThreshold is on.");
-    reg(_lastIdStepper, @"last id: only parameters up to this id are shown and saved (999 is the most Console 1 can use, 998 with FakeThreshold). Type, drag or use the arrows. Locked when FakeThreshold is on.");
-    NSString* tMapName = @"mapName: the name of this map (the tab name). It must be unique in the file. New maps get DefaultEQ, DefaultShape and so on.";
+    reg(_lastIdLabel, @"last id: parameters above this id are left out of the map (the most Console 1 can use is 999, or 998 with FakeThreshold). Type a number, drag or use the arrows.");
+    reg(_lastIdField, @"last id: parameters above this id are left out of the map (the most Console 1 can use is 999, or 998 with FakeThreshold). Type a number, drag or use the arrows.");
+    reg(_lastIdStepper, @"last id: parameters above this id are left out of the map (the most Console 1 can use is 999, or 998 with FakeThreshold). Type a number, drag or use the arrows.");
+    NSString* tMapName = @"mapName: the name of this map (the tab name). It must be unique in the file.";
     NSString* tMapType = @"mapType: which Console 1 section this map is for (Pre, Filter, Shape, EQ, Comp or Drive). Changing it clears the mapsTo choices.";
-    NSString* tDispName = @"displayName: the plugin's name as Console 1 shows it. Empty = the plugin's own name. Two maps with the same mapType cannot share it.";
+    NSString* tDispName = @"displayName: the plugin's name as Console 1 shows it (empty = the plugin's own name). It must differ from other maps of the same mapType, Softube's own too.";
     NSString* tShort = @"displayNameShort: a shorter version of the displayName. The default is the first 10 characters of the displayName.";
     NSString* tMakeup = @"autoMakeup: optional automatic makeup setting for Console 1's display (0, 0.25, 0.5, 0.75 or 1). Blank = the line is not written.";
-    NSString* tColl = @"collectionId: groups plugins from the same maker. SSX_COLLECTION_CONSOLE1_ is put in front when saving. Capitals, no spaces. Filled in automatically for known vendors.";
+    NSString* tColl = @"collectionId: groups plugins from the same maker, in capitals without spaces. SSX_COLLECTION_CONSOLE1_ is added when saving. Known vendors are filled in for you.";
     reg(_mapNameField, tMapName); reg(_mapTypePopup, tMapType); reg(_displayNameField, tDispName);
     reg(_shortNameField, tShort); reg(_autoMakeupPopup, tMakeup); reg(_collectionIdField, tColl);
     reg(_estimateCurvesCheck, @"estimateDisplayCurves: lets Console 1 estimate the display curves for this plugin (writes estimateDisplayCurves: true).");
     reg(_chkLabels[0], @"estimateDisplayCurves: lets Console 1 estimate the display curves for this plugin (writes estimateDisplayCurves: true).");
     reg(_estimateGrCheck, @"estimateGrMeter: lets Console 1 estimate a gain reduction meter (writes estimateGrMeter: true). Only possible for mapType Comp.");
     reg(_chkLabels[1], @"estimateGrMeter: lets Console 1 estimate a gain reduction meter (writes estimateGrMeter: true). Only possible for mapType Comp.");
-    reg(_fakeThresholdCheck, @"FakeThreshold: adds a virtual parameter last in the list and writes externalThreshold 1.0 (locks \"last id\"). Lets you control the threshold of 1176-style compressors; can also act as headroom, like shift_input gain in Pre.");
-    reg(_chkLabels[2], @"FakeThreshold: adds a virtual parameter last in the list and writes externalThreshold 1.0 (locks \"last id\"). Lets you control the threshold of 1176-style compressors; can also act as headroom, like shift_input gain in Pre.");
+    reg(_fakeThresholdCheck, @"FakeThreshold: adds a virtual last parameter so Console 1 can control the threshold of 1176-style compressors (or act as headroom, like shift_input gain in Pre). Locks \"last id\".");
+    reg(_chkLabels[2], @"FakeThreshold: adds a virtual last parameter so Console 1 can control the threshold of 1176-style compressors (or act as headroom, like shift_input gain in Pre). Locks \"last id\".");
     NSString* tMeters = @"meters: the plugin's meters (read-only parameters and gain reduction). They can only be edited for Comp and Shape maps. Tick one to use it as the map's meter reduction.";
     reg(_meterLabel, tMeters); reg(_meterTable, tMeters);
     reg(_meterAddBtn, @"Add a meter to this map. Only for Comp and Shape maps.");
@@ -7342,7 +7342,7 @@ static NSWindow* sAboutWindow = nil;
     v.autoresizesSubviews = NO;
     [_ctlPage addSubview:v];
     _ctlGrid = v;
-    [_helpTexts setObject:@"Console 1 controls. Click one to choose it, then pick its parameter on the right, or press Learn and move the matching control in the plugin window. Option-click clears a control. An orange dot: its Shift function has a parameter."
+    [_helpTexts setObject:@"Console 1 controls: click one, then pick its parameter on the right, or press Learn and move a control in the plugin window. Option-click clears it. Orange dot: it has a Shift function."
                    forKey:_ctlPage];
 
     auto levelOf = [&](double col, double level, bool button) { return (!button && (col == 0 || col == 3)) ? level + 0.5 : level; };

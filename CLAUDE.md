@@ -11,7 +11,7 @@ Read the user's rules in the Claude Project "Music" first. Everything inside the
 
 ## Still open (18/12 afternoon)
 - (done 18/12, apply_keys105) Keyboard part of the field rule.
-- Go through ALL help texts (see below).
+- (done 18/12, apply_help106) Go through ALL help texts.
 - LICENSE is the plain MIT text on purpose: extra text after it can make GitHub show "Other" instead of "MIT". Dan's rule says the licence mentions the trademarks; ask him whether he still wants the lines in LICENSE (they are in THIRD_PARTY_NOTICES, which is in the zip, and in README, READ ME FIRST, About).
 - Guide: rewrite in the same form as the other two guides, retake the screenshots (sidebar, toolbar, Parameters, Controls, right cards, Settings incl. Window size and Check map files, About), no web fonts: the current guide loads Inter from fonts.googleapis.com (sends a request to Google when the guide is opened; use system fonts), add the trademark lines and the not-affiliated sentence in the final form.
 - New app icon (white tile like the other two apps, same equaliser bars).
@@ -71,10 +71,11 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 10. Right cards inherit the new text size; decide the window height from them; the meters list may scroll (a few rows visible is fine). Bring back the mapName field in the top card
     (people are used to naming maps there; keep tab rename too). In the MAP card use the on/off switches (as in Settings > Help) instead of tick boxes.
 
-## To look at later (Dan, 18/12)
-- Go through ALL help texts and make them more effective (shorter, clearer; what it does and what to do). Several are very long. Decide the field's width first.
+## Help texts (Dan, 18/12)
+- All help texts were gone through on 18/12 (apply_help106): what it is, what it does, what to do; about 150-200 characters (the field shows two lines, about 215). When a function changes, search main.mm for its help text too (reg(...) in setupHelp, helpForColumnId, and the _helpTexts setObject lines in the Settings and list code).
 
 ## Important lessons
+- Help texts (Dan, 18/12): shortened and brought up to date. Left out on purpose: the "Needs the plugin GUI" sentence of Learn (the window opens by itself), the long minValue/maxValue explanations (kept: the example), "A wrong value is yellow and blocks saving" in setValueForDisplay (the cell shows it), and the "Locked when FakeThreshold is on" in last id (the field is greyed). The guide must explain those in full.
 - Keyboard in fields (Dan, 18/12): Esc in a text field puts back what it said before the first key and leaves the field (the field's action does not run: _escCancelling); Return runs the action and then leaves the field (focus ring gone); Tab goes through the right column in one loop: SELECTED card fields from top to bottom, then the MAP card (mapName, last id, mapType, displayName, displayNameShort, autoMakeup, collectionId), then round again (Tab does not leave the column; click elsewhere to leave). The old text is taken by a key-down monitor before the first key (not from NSControlTextDidBeginEditing: it is not certain that the text is unchanged then). Table cells are left to the table (it does Esc and Return itself). View > Zoom In / Zoom Out / Actual Size (Cmd + / - / 0) use the same code as the Settings zoom field. This replaces the "keyboard part still open" remark in the Field focus lesson below.
 - Save of a new map (Dan, 18/12): the FIRST save of a map that came from a plugin (_filePath was nil) switches the list from Plugins to Maps (setPluginMode:NO), where the saved map is highlighted. It only happens when the list shows Plugins, and never for later saves or for Save As of an open map. It is safe against wrong clicks because the user has just pressed Save himself (ignoreBefore is set like for other page changes).
 - After choosing a plugin (Dan, 18/12): the list stays on Plugins (setPluginMode:NO is no longer called), the open plugin is highlighted (matched on _pluginPath and _pickedPluginName; a map opened from a file clears _pluginPath, so the highlight goes), and the status line adds "N maps already exist for this plugin (see Maps)" when the map folder holds maps with that plugin id (old maps without a pluginId are not counted; the tick in the list still covers them). Reason: the jump to Maps made it easy to click an existing map by mistake. Tried and dropped: going to Maps with the list filtered to this plugin (more work, still a jump).
