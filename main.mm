@@ -2464,6 +2464,59 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
 @end
 
 // One line of the sidebar: icon, name and (for the lists) a count. The selected one gets a card behind it.
+// The sidebar's icons: lines in an 18 x 18 box, y down, 1.5 pt round strokes - drawn like the ones in Plugin Scanner and C1 MIDI.
+static NSImage* scSideIcon(NSString* kind) {
+    NSImage* img = [NSImage imageWithSize:NSMakeSize(18, 18) flipped:YES drawingHandler:^BOOL(NSRect r) {
+        NSBezierPath* p = [NSBezierPath bezierPath];
+        auto ln = [&](CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2) { [p moveToPoint:NSMakePoint(x1, y1)]; [p lineToPoint:NSMakePoint(x2, y2)]; };
+        auto dot = [&](CGFloat x, CGFloat y) { ln(x, y, x + 0.01, y); };
+        if ([kind isEqualToString:@"list"]) {
+            for (CGFloat y : { 5.0, 9.0, 13.0 }) { ln(7, y, 15, y); dot(3.5, y); }
+        } else if ([kind isEqualToString:@"plug"]) {                 // a plug, turned 45 degrees
+            ln(6.5, 1.5, 6.5, 5);
+            ln(11.5, 1.5, 11.5, 5);
+            [p moveToPoint:NSMakePoint(4, 5)];
+            [p lineToPoint:NSMakePoint(14, 5)];
+            [p lineToPoint:NSMakePoint(14, 8)];
+            [p appendBezierPathWithArcWithCenter:NSMakePoint(9, 8) radius:5 startAngle:0 endAngle:180 clockwise:NO];
+            [p closePath];
+            ln(9, 13, 9, 16.5);
+            NSAffineTransform* t = [NSAffineTransform transform];
+            [t translateXBy:9 yBy:9];
+            [t rotateByDegrees:45];
+            [t translateXBy:-9 yBy:-9];
+            [p transformUsingAffineTransform:t];
+        } else if ([kind isEqualToString:@"gear"]) {                 // a gear with 8 teeth
+            BOOL first = YES;
+            for (int i = 0; i < 8; ++i) {
+                const double a = i * 45;
+                const double gs[5] = { a - 13, a - 8, a + 8, a + 13, a + 32 };
+                const double rs[5] = { 5.6, 7.4, 7.4, 5.6, 5.6 };
+                for (int j = 0; j < 5; ++j) {
+                    const NSPoint pt = NSMakePoint(9 + rs[j] * cos(gs[j] * M_PI / 180.0), 9 + rs[j] * sin(gs[j] * M_PI / 180.0));
+                    if (first) { [p moveToPoint:pt]; first = NO; } else [p lineToPoint:pt];
+                }
+            }
+            [p closePath];
+            [p appendBezierPathWithOvalInRect:NSMakeRect(6.4, 6.4, 5.2, 5.2)];
+        } else {                                                     // a question mark in a circle
+            [p appendBezierPathWithOvalInRect:NSMakeRect(2, 2, 14, 14)];
+            [p moveToPoint:NSMakePoint(7, 7)];
+            [p appendBezierPathWithArcWithCenter:NSMakePoint(9, 7) radius:2 startAngle:180 endAngle:90 clockwise:NO];
+            [p lineToPoint:NSMakePoint(9, 10.5)];
+            dot(9, 13);
+        }
+        p.lineWidth = 1.5;
+        p.lineCapStyle = NSLineCapStyleRound;
+        p.lineJoinStyle = NSLineJoinStyleRound;
+        [[NSColor blackColor] setStroke];
+        [p stroke];
+        return YES;
+    }];
+    [img setTemplate:YES];
+    return img;
+}
+
 @interface SCSideItem : NSView
 @property (copy) NSString* title;
 @property (copy) NSString* countText;
@@ -2480,11 +2533,11 @@ static BOOL scSameFolder(NSString* a, NSString* b) {
     self = [super initWithFrame:f];
     if (self) {
         const CGFloat h = f.size.height;
-        _iv = [[NSImageView alloc] initWithFrame:NSMakeRect(10, (h - 16) / 2, 16, 16)];
+        _iv = [[NSImageView alloc] initWithFrame:NSMakeRect(10, (h - 18) / 2, 18, 18)];
         _iv.imageScaling = NSImageScaleProportionallyUpOrDown;
         [self addSubview:_iv];
         _tl = [NSTextField labelWithString:@""];
-        _tl.frame = NSMakeRect(36, (h - 17) / 2, f.size.width - 36 - 46, 17);
+        _tl.frame = NSMakeRect(38, (h - 17) / 2, f.size.width - 38 - 46, 17);
         _tl.lineBreakMode = NSLineBreakByTruncatingTail;
         [self addSubview:_tl];
         _cl = [NSTextField labelWithString:@""];
@@ -3590,13 +3643,13 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     NSTableColumn* cm = [[NSTableColumn alloc] initWithIdentifier:@"m"];
     cm.width = LEFT - 32 - 18 - 20; cm.resizingMask = NSTableColumnAutoresizingMask;
     [(NSCell*)cm.dataCell setEditable:NO];
-    [(NSCell*)cm.dataCell setFont:[NSFont systemFontOfSize:12]];
+    [(NSCell*)cm.dataCell setFont:[NSFont systemFontOfSize:13]];
     [(NSCell*)cm.dataCell setLineBreakMode:NSLineBreakByTruncatingTail];
     [_plTable addTableColumn:cc]; [_plTable addTableColumn:cm];
     cc.hidden = YES;                                            // the tick column is only used in the plugin list
     _plTable.headerView = nil;
     _plTable.backgroundColor = SC_PANEL;
-    _plTable.rowHeight = 20;
+    _plTable.rowHeight = 26;
     _plTable.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
     _plTable.allowsExpansionToolTips = YES;
     _plList = [SCPluginList new];
@@ -3695,7 +3748,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     [c addSubview:_sidebar];
     NSTextField* head = [NSTextField labelWithString:@"MAKE MAPS"];
     head.font = [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold];
-    head.textColor = SC_SECOND;
+    head.attributedStringValue = [[NSAttributedString alloc] initWithString:@"MAKE MAPS" attributes:@{
+        NSFontAttributeName: head.font, NSForegroundColorAttributeName: SC_SECOND, NSKernAttributeName: @0.6 }];
     head.frame = NSMakeRect(20, sbH - 14 - 22, SB - 40, 16);
     head.autoresizingMask = NSViewMinYMargin;
     [_sidebar addSubview:head];
@@ -3705,15 +3759,15 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
             SCSideItem* it = [[SCSideItem alloc] initWithFrame:NSMakeRect(10, atBottom ? 12 : sbH - top - 32, SB - 20, 32)];
             it.autoresizingMask = atBottom ? NSViewMaxYMargin : NSViewMinYMargin;
             it.title = title;
-            if (@available(macOS 11.0, *)) it.icon = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:nil];
+            it.icon = scSideIcon(symbol);
             it.onClick = click;
             [self->_sidebar addSubview:it];
             return it;
         };
-    _sbMaps = mk(@"Maps", @"list.bullet", 44, NO, ^{ [ws selectPage:0]; });
-    _sbPlugins = mk(@"Plugins", @"puzzlepiece", 78, NO, ^{ [ws selectPage:1]; });
-    _sbSettings = mk(@"Settings", @"gearshape", 130, NO, ^{ [ws selectPage:2]; });
-    _sbGuide = mk(@"Guide", @"questionmark.circle", 0, YES, ^{ [ws openGuide:nil]; });
+    _sbMaps = mk(@"Maps", @"list", 44, NO, ^{ [ws selectPage:0]; });
+    _sbPlugins = mk(@"Plugins", @"plug", 78, NO, ^{ [ws selectPage:1]; });
+    _sbSettings = mk(@"Settings", @"gear", 130, NO, ^{ [ws selectPage:2]; });
+    _sbGuide = mk(@"Guide", @"guide", 0, YES, ^{ [ws openGuide:nil]; });
     [_helpTexts setObject:@"Your maps: the .json files in the Softube SCMaps folder. Click one in the list to open it." forKey:_sbMaps];
     [_helpTexts setObject:@"The installed VST3 plugins. Choose one in the list to make a map for it." forKey:_sbPlugins];
     [_helpTexts setObject:@"Appearance (Automatic, Dark or Light), the help hints and shortcuts to your folders. Shortcut: Cmd+," forKey:_sbSettings];

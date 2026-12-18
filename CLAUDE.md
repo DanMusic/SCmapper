@@ -45,6 +45,23 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
 - Zoom (Size 100 / 125 / 150 %, Cmd+ / Cmd-) in Settings, once the redesign is finished. The window itself stays freely resizable.
 - Speed: opening a map got slow after the redesign (Dan, 17/12 night). Suspects: reloadPluginList re-reads the index of all maps (scMapIndex) at every open; refreshSelCard/noteChange run often. Measure first, then cache.
 
+## Dan's plan, 18/12 morning (one thing at a time, in this order; then continue with the older steps)
+1. Fixed window: the whole window gets a fixed design size; it can be dragged, but then ALL content scales together like a zoom (as in C1 MIDI), not sections growing.
+   Activate this only when every part has its fixed place. Controls get a fixed width and height; Parameters need a fixed column width. The window's height is set from
+   the right-hand cards (everything visible there), the width first.
+2. Sidebar like Plugin Scanner: 13 pt text, drawn 18 pt icons, Plugins icon = the plug turned 45 degrees (DONE in step 4, apply_side64).
+3. Maps list: bigger line spacing like Plugin Scanner (26 pt rows, 13 pt text) (DONE in step 4). Later: what should happen after a plugin is chosen in Plugins -
+   today it jumps back to Maps and one easily clicks an existing map by mistake. Think about that workflow when the design is finished.
+4. Toolbar: the big status field and the help field become ONE field at the top (help no longer at the bottom of the middle area); help on/off stays in Settings.
+5. Top box of the middle area: show displayName; below it "Vendor - the plugin name as people see it in their DAW" (NOT the .vst3 file name in brackets); the vendor for both Maps and Plugins.
+6. Map tabs in their own box (clearly apart from Controls/Parameters) with Copy/Paste at the right end of that box.
+7. Lower box in the middle: Controls | Parameters at the far right, then the search field. The two buttons are NOT blue: the chosen one is only a lighter shade (the blue tab above is enough).
+8. Parameters table: columns id, name, value, displayName, mapsTo only (the rest is in the card). value, displayName and mapsTo MUST be editable in the table
+   (reverses the choose-only decision of 17/12: direct editing makes making maps faster). Widths later, after the new font size.
+9. Controls design: after Parameters' width and the right side's height are fixed; use the C1 MIDI "Plugin maps" page (picture 3) as inspiration.
+10. Right cards inherit the new text size; decide the window height from them; the meters list may scroll (a few rows visible is fine). Bring back the mapName field in the top card
+    (people are used to naming maps there; keep tab rename too). In the MAP card use the on/off switches (as in Settings > Help) instead of tick boxes.
+
 ## Important lessons
 - Redesign step 2 (17/12): toolbar + sidebar + Settings page coded (patches/apply_chrome47.py). The old editor is still laid out in
   logical units and drawn scaled (uniformly, centred) in the area right of the sidebar; toolbar/sidebar/Settings are real layout.
