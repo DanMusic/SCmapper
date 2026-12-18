@@ -2636,70 +2636,68 @@ static NSImage* scSideIcon(NSString* kind) {
 - (void)setIdText:(NSString*)t { _idText = [t copy]; [self setNeedsDisplay:YES]; }
 - (void)mouseDown:(NSEvent*)e { if (self.onClick) self.onClick((e.modifierFlags & NSEventModifierFlagOption) != 0); }
 - (void)drawRect:(NSRect)dirty {
+    // The look of C1 MIDI's Plugin maps page: knob = black LED ring + dark inner knob + pointer; key = round key with a rim.
     const NSRect b = self.bounds;
-    const CGFloat labelH = self.bare ? 0 : 14;
-    CGFloat full = self.bare ? MIN(b.size.width, b.size.height) - 6 : MIN(b.size.width - 14, b.size.height - labelH - 8);
-    const CGFloat d = self.small ? MIN(full, 36) : full;
-    const BOOL used = self.idText.length > 0;
-    const BOOL armed = (self.state == 2);
-    NSColor *fill, *cap, *line, *ink, *labelColor;
-    CGFloat lw;
-    if (self.state == 3) { fill = scDyn(0x25272D, 0xEAEAEE); cap = fill; line = scDyn(0x33363D, 0xD6D6DB); ink = line; labelColor = line; lw = 1.5; }
-    else if (self.yellow) {                                          // the Shift key
-        fill = scHex(0x8A5A22); cap = scHex(0x6A4318); line = scHex(0xF2A65A); ink = scHex(0xFFE0BE); labelColor = scHex(0xF2A65A); lw = 2.5;
-        if (armed) { fill = scHex(0xF2A65A); cap = scHex(0xE08A2E); line = scHex(0xFFFFFF); ink = scHex(0x1C1D21); lw = 3.5; }
+    const BOOL key = self.small || self.yellow;
+    const BOOL off = (self.state == 3);                              // cannot be chosen (not in this mapType, or no Shift function here)
+    const BOOL waiting = (self.state == 2);                          // Learn is waiting for the plugin (the Shift key: Shift is on)
+    const BOOL used = (self.idText.length > 0) && !off;              // has a parameter
+    const CGFloat f = self.bare ? 0.34 : 1.0;
+    const CGFloat R = (key ? 13 : 26) * f, hr = (key ? 17 : 34) * f;
+    const CGFloat cx = NSMidX(b), cy = self.bare ? NSMidY(b) : b.size.height - 35;
+    NSColor* white = scDyn(0xFFFFFF, 0x2A2B30);                      // "white" LED ring (dark in light mode)
+    NSColor* track = off ? scDyn(0x2A2B30, 0xDEDEE3) : scDyn(0x000000, 0xC4C4CA);
+    const NSRect kr = NSMakeRect(cx - R, cy - R, 2 * R, 2 * R);
+    if ((self.picked || waiting) && !self.yellow && !off) {          // the chosen control: a thin ring round it (a thicker one while Learn waits)
+        NSBezierPath* h = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cx - hr, cy - hr, 2 * hr, 2 * hr)];
+        [SC_CARD setFill]; [h fill];
+        h.lineWidth = (waiting ? 2.5 : 1.5) * MAX(f, 0.6);
+        [SC_ACCENT setStroke]; [h stroke];
     }
-    else if (self.picked) {                                          // the chosen control is lit
-        fill = scDyn(0xF4F4F7, 0x1F2024); cap = scDyn(0xD9DBE2, 0x3A3C44); line = scDyn(0xFFFFFF, 0x1F2024); ink = scDyn(0x1C1D21, 0xFFFFFF); labelColor = SC_TEXT; lw = 3;
+    if (key) {
+        NSBezierPath* kp = [NSBezierPath bezierPathWithOvalInRect:kr];
+        NSColor* fillC = (self.yellow && waiting) ? scHex(0xF2A65A) : SC_CARD;
+        NSColor* rim = self.yellow ? scHex(0xF2A65A) : (used ? white : track);
+        [fillC setFill]; [kp fill];
+        kp.lineWidth = 3 * f;
+        [rim setStroke]; [kp stroke];
+    } else {
+        const CGFloat aw = MAX(1.4, 4.5 * f);
+        NSBezierPath* tr = [NSBezierPath bezierPath];
+        [tr appendBezierPathWithArcWithCenter:NSMakePoint(cx, cy) radius:R startAngle:225 endAngle:-45 clockwise:YES];
+        tr.lineWidth = aw; tr.lineCapStyle = NSLineCapStyleRound;
+        [track setStroke]; [tr stroke];
+        if (used) {                                                  // a parameter: the LED ring turns white (as far as the pointer)
+            NSBezierPath* bar = [NSBezierPath bezierPath];
+            [bar appendBezierPathWithArcWithCenter:NSMakePoint(cx, cy) radius:R startAngle:225 endAngle:225 - 270 * 0.7 - 0.5 clockwise:YES];
+            bar.lineWidth = aw; bar.lineCapStyle = NSLineCapStyleRound;
+            [white setStroke]; [bar stroke];
+        }
+        NSBezierPath* innerKnob = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cx - 16 * f, cy - 16 * f, 32 * f, 32 * f)];
+        [SC_CARD setFill]; [innerKnob fill];
+        innerKnob.lineWidth = 1; [SC_LINE setStroke]; [innerKnob stroke];
+        if (!off) {
+            const CGFloat a = (225 - 270 * (used ? 0.7 : 0.0)) * M_PI / 180.0;
+            NSBezierPath* t = [NSBezierPath bezierPath];
+            [t moveToPoint:NSMakePoint(cx + 5 * f * cos(a), cy + 5 * f * sin(a))];
+            [t lineToPoint:NSMakePoint(cx + 12.5 * f * cos(a), cy + 12.5 * f * sin(a))];
+            t.lineWidth = MAX(1.0, 2 * f); t.lineCapStyle = NSLineCapStyleRound;
+            [(used ? SC_TEXT : SC_DIM) setStroke]; [t stroke];
+        }
     }
-    else if (used) {                                                 // has a parameter: calm grey with the id
-        fill = scDyn(0x2B2C31, 0xF4F4F7); cap = fill; line = SC_ACCENT; ink = SC_TEXT; labelColor = SC_TEXT; lw = 3;
-    }
-    else { fill = scDyn(0x2B2C31, 0xF4F4F7); cap = fill; line = scDyn(0x3A3B41, 0xC9C9CF); ink = scDyn(0x8A8D96, 0x6E6E73); labelColor = [NSColor secondaryLabelColor]; lw = 3; }
-    if (self.shiftMode && !self.yellow && self.state != 3) line = scHex(0xF2A65A);
-    if (self.bare) lw = MIN(lw, 2);
-    NSRect kr = NSMakeRect(NSMidX(b) - d / 2, labelH + 3 + (full - d) / 2, d, d);
-    if (self.square) {
-        const CGFloat kw = MIN(b.size.width - 14, d * 1.5), kh = d * 0.62;
-        kr = NSMakeRect(NSMidX(b) - kw / 2, labelH + 3 + (d - kh) / 2, kw, kh);
-    }
-    if (armed && !self.yellow) {                                     // waiting for Learn: a blue ring round the control
-        NSBezierPath* glow = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -7, -7)];
-        glow.lineWidth = 3;
-        [[SC_ACCENT colorWithAlphaComponent:0.35] setStroke];
-        [glow stroke];
-        NSBezierPath* ring = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, -4, -4)];
-        ring.lineWidth = self.bare ? 2 : 3.5;
-        [SC_ACCENT setStroke];
-        [ring stroke];
-    }
-    NSBezierPath* path = self.square ? [NSBezierPath bezierPathWithRoundedRect:kr xRadius:7 yRadius:7] : [NSBezierPath bezierPathWithOvalInRect:kr];
-    [fill setFill]; [path fill];
-    path.lineWidth = lw; [line setStroke]; [path stroke];
-    if (NO) {                                                        // (no cap: flat knobs like in the sketch)
-        NSBezierPath* c = [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(kr, d * 0.2, d * 0.2)];
-        [cap setFill]; [c fill];
-    }
-    NSString* inside = used ? self.idText : (armed ? @"\u2026" : @"");
-    if (inside.length) {
-        NSDictionary* at = @{ NSFontAttributeName: [NSFont boldSystemFontOfSize:(self.small || self.bare) ? 10 : 13], NSForegroundColorAttributeName: ink };
-        const NSSize sz = [inside sizeWithAttributes:at];
-        [inside drawAtPoint:NSMakePoint(NSMidX(kr) - sz.width / 2, NSMidY(kr) - sz.height / 2) withAttributes:at];
-    }
-    if (self.shiftDot && self.state != 3) {                          // this place also has a Shift function
-        const CGFloat r = self.bare ? 3.5 : 4;
-        const NSRect dr = NSMakeRect(NSMaxX(kr) - r * 1.6, NSMaxY(kr) - r * 1.6, r * 2, r * 2);
-        NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:dr];
+    if (self.shiftDot && !off) {                                     // this place also has a Shift function
+        const CGFloat r = self.bare ? 2.5 : 4;
+        NSBezierPath* dot = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(cx + R * 0.72 - r, cy + R * 0.72 - r, r * 2, r * 2)];
         [scHex(0xF2A65A) setFill]; [dot fill];
-        dot.lineWidth = 1.5; [SC_PANEL setStroke]; [dot stroke];
+        dot.lineWidth = 1.2; [SC_PANEL setStroke]; [dot stroke];
     }
-    if (labelH > 0 && self.title.length) {
+    if (!self.bare && !off && self.title.length) {
         NSMutableParagraphStyle* ps = [NSMutableParagraphStyle new];
         ps.alignment = NSTextAlignmentCenter;
         ps.lineBreakMode = NSLineBreakByTruncatingTail;
-        NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:11 weight:armed ? NSFontWeightSemibold : NSFontWeightRegular],
-                              NSForegroundColorAttributeName: labelColor, NSParagraphStyleAttributeName: ps };
-        [self.title drawInRect:NSMakeRect(0, 0, b.size.width, labelH) withAttributes:la];
+        NSDictionary* la = @{ NSFontAttributeName: [NSFont systemFontOfSize:12], NSForegroundColorAttributeName: (used || self.yellow) ? SC_TEXT : SC_DIM,
+                              NSParagraphStyleAttributeName: ps };
+        [self.title drawInRect:NSMakeRect(1, key ? cy - 34 : 2, b.size.width - 2, 16) withAttributes:la];
     }
 }
 @end
@@ -7010,7 +7008,7 @@ static NSWindow* sAboutWindow = nil;
         return false;
     };
 
-    const CGFloat padX = 18, cellW = 120, mainH = 66, pitch = 84, headH = 24, footH = 8;
+    const CGFloat padX = 18, cellW = 140, mainH = 86, pitch = 110, headH = 12, footH = 6;
     const double lastLevel = 3.5 + (extra > 0 ? 1 + floor((extra - 1) / 4.0) : 0);
     const CGFloat pw = padX * 2 + 4 * cellW;
     const CGFloat ph = headH + (CGFloat)lastLevel * pitch + mainH + footH;
@@ -7031,6 +7029,18 @@ static NSWindow* sAboutWindow = nil;
             g.state = 3;
             [v addSubview:g];
         }
+    for (const SCLearnSlot& sl : kLearnSlots) {                // the keys of the other mapTypes: always there, but they cannot be chosen
+        if (!sl.button || std::string(sl.name) == "SHAPE_HardGate") continue;
+        bool there = false;
+        for (const Placed& pl : placed) if (pl.name == sl.name) there = true;
+        if (there) continue;
+        const CGFloat gy = ph - headH - (CGFloat)sl.level * pitch;
+        SCKnobView* g = [[SCKnobView alloc] initWithFrame:NSMakeRect(padX + (CGFloat)sl.col * cellW, gy - mainH, cellW, mainH)];
+        g.title = @" ";
+        g.small = YES;
+        g.state = 3;
+        [v addSubview:g];
+    }
     auto addKnob = [&](const std::string& nm, const std::string& shiftNm, NSString* ttl, BOOL small, CGFloat x, CGFloat y) {
         SCKnobView* k = [[SCKnobView alloc] initWithFrame:NSMakeRect(x, y, cellW, mainH)];
         k.name = [NSString stringWithUTF8String:nm.c_str()];
@@ -7051,7 +7061,7 @@ static NSWindow* sAboutWindow = nil;
     {   // the Shift button of the hardware: press it first, then the controls are the shift functions
         SCKnobView* sb = [[SCKnobView alloc] initWithFrame:NSMakeRect(padX + 1.5 * cellW, ph - headH - 3.5 * pitch - mainH, cellW, mainH)];
         sb.name = @"__shift";
-        sb.title = @"shift";
+        sb.title = @"Shift";
         sb.yellow = YES;
         sb.small = YES;
         sb.toolTip = @"Shift: the controls then show their Shift functions";
@@ -7061,7 +7071,7 @@ static NSWindow* sAboutWindow = nil;
     }
     {   // the legend: what the looks of a control mean
         struct LegItem { int kind; NSString* text; };
-        const LegItem items[] = { {0, @"No parameter"}, {1, @"Has a parameter (its id)"}, {2, @"Chosen"}, {3, @"Learn is waiting"},
+        const LegItem items[] = { {0, @"Not assigned"}, {1, @"Has a parameter"}, {2, @"Chosen"}, {3, @"Learn is waiting"},
                                   {4, @"Has a Shift function"}, {5, @"Shift key"} };
         NSView* lg = [[NSView alloc] initWithFrame:NSZeroRect];
         CGFloat x = 0;
@@ -7152,12 +7162,7 @@ static NSWindow* sAboutWindow = nil;
             break;
         }
         k.idText = used ? [NSString stringWithFormat:@"%lld", usedId] : @"";
-        k.title = used ? shown : @"";                                    // the name only when the control has a parameter
-        if (!used && k.small) {                                          // the keys have no row of their own: say which key it is
-            if ([k.name hasSuffix:@"LF_Type"]) k.title = @"Low type";
-            else if ([k.name hasSuffix:@"HF_Type"]) k.title = @"High type";
-            else if ([k.name isEqualToString:@"SHAPE_HardGate"]) k.title = @"Hard gate";
-        }
+        k.title = used ? shown : @"Not assigned";                        // displayName (else the parameter name); "Not assigned" = it can be chosen in this mapType
         k.toolTip = act;
         k.state = (_learnArmed && [_learnArmed isEqualToString:act]) ? 2 : (used ? 1 : 0);
         k.picked = [act isEqualToString:_ctlSel];
