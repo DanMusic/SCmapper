@@ -3578,7 +3578,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         @"knobMode": @"Optional: how Console 1's knob acts on this parameter (BIPOLAR, REVERSED, SINGLE, SPREAD or SPREAD_REVERSED). Empty = the line is left out.",
         @"guiQuantization": @"Optional whole number from 2 to 15, for stepped parameters (the number of positions). Empty = the line is left out.",
         @"paramType": @"What kind of parameter the plugin says it is (Float, Toggle, Discrete, List ...). Read from the plugin only, never saved. With an opened .json it appears when you open the plugin GUI.",
-        @"setValueForDisplay": @"Optional, from 0.0 to 1.0 with one decimal: the value Console 1 sets this parameter to when it builds its display. On compressors, set External S/C to 0.0. If Attack, Release etc. make the display look odd, 0.0 removes them from it too. Choose 0.0 or 1.0 in the list, or \"Enter own value...\" for anything in between. Empty = the line is left out. A wrong value in an opened file is shown in yellow and must be fixed before the file can be saved.",
+        @"setValueForDisplay": @"setValueForDisplay: the value (0.0 to 1.0) Console 1 sets when it builds its display. Choose 0.0, 1.0 or \"Enter own value...\"; on compressors set External S/C to 0.0. Empty = left out. A wrong value is yellow and blocks saving.",
         @"mCheck": @"Tick the meter that should be used as the map's meter reduction (adds mapsTo). Only one meter per map can be ticked.",
         @"mId": @"Number of the meter in this map.",
         @"mName": @"Name of the meter. Read from the plugin, but it can be edited (Comp and Shape maps only).",
@@ -5459,7 +5459,7 @@ static NSWindow* sAboutWindow = nil;
     reg(_undoBtn, @"Undo the last change. Shortcut: Cmd+Z.");
     reg(_redoBtn, @"Redo the change you just undid. Shortcut: Shift+Cmd+Z.");
     reg(_restoreBtn, @"Go back to an earlier version of this map. Every time a changed map is saved over the old file, the old version is kept (the newest 20). You choose a version, it opens in the editor, and nothing on disk changes until you press Save.");
-    reg(_resetBtn, @"Sets every value in this map (or in all maps for this plugin) back to the plugin's own default value. You choose first, and it can be undone. Console 1 sets the map's values when it loads the plugin, so this gives the plugin's normal start sound. On Comp and Shape maps External S/C is left as it is, so it keeps receiving the side-chain from Console 1.");
+    reg(_resetBtn, @"Sets every value in this map (or in all maps of this plugin) back to the plugin's own default. You choose first, and it can be undone. External S/C on Comp and Shape maps is left as it is.");
     reg(_completeBtn, @"Some parameters are missing id, paramId, name or value (yellow cells). This fills them in from the plugin's own parameter list - you see what will be filled in before anything changes. A missing value is suggested from the plugin's default value. The button disappears when everything is filled in.");
     reg(_saveBtn, @"Save all maps to the SCMaps folder. Greyed out when nothing has changed since the file was opened or saved. The app warns first if something looks wrong, for instance the same mapsTo used twice. Shortcut: Cmd+S.");
     reg(_vendorLabel, @"The plugin's vendor and its name as you see it in your DAW. Both are only known when the plugin is installed: without it you only see what the map file itself holds. Only shown here, not written to the file.");
@@ -5476,9 +5476,9 @@ static NSWindow* sAboutWindow = nil;
     reg(_mapCopyBtn, @"Copy everything in this map. Paste map keeps the target map's mapName and displayName.");
     reg(_mapPasteBtn, @"Replace everything in this map (except its mapName and displayName) with the copied map.");
     reg(_tabScroll, @"One tab per map. Scroll sideways when there are many.");
-    reg(_lastIdLabel, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is on. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
-    reg(_lastIdField, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is on. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
-    reg(_lastIdStepper, @"last id: only parameters up to this id are shown and saved. 999 is the highest id Console 1 can use (998 with FakeThreshold). Type, drag up and down, or use the arrows. Locked when FakeThreshold is on. With an opened .json, open the plugin GUI first: then it can be raised above the file's last id to add the plugin's other parameters.");
+    reg(_lastIdLabel, @"last id: only parameters up to this id are shown and saved (999 is the most Console 1 can use, 998 with FakeThreshold). Type, drag or use the arrows. Locked when FakeThreshold is on.");
+    reg(_lastIdField, @"last id: only parameters up to this id are shown and saved (999 is the most Console 1 can use, 998 with FakeThreshold). Type, drag or use the arrows. Locked when FakeThreshold is on.");
+    reg(_lastIdStepper, @"last id: only parameters up to this id are shown and saved (999 is the most Console 1 can use, 998 with FakeThreshold). Type, drag or use the arrows. Locked when FakeThreshold is on.");
     NSString* tMapName = @"mapName: the name of this map (the tab name). It must be unique in the file. New maps get DefaultEQ, DefaultShape and so on.";
     NSString* tMapType = @"mapType: which Console 1 section this map is for (Pre, Filter, Shape, EQ, Comp or Drive). Changing it clears the mapsTo choices.";
     NSString* tDispName = @"displayName: the plugin's name as Console 1 shows it. Empty = the plugin's own name. Two maps with the same mapType cannot share it.";
@@ -5491,8 +5491,8 @@ static NSWindow* sAboutWindow = nil;
     reg(_chkLabels[0], @"estimateDisplayCurves: lets Console 1 estimate the display curves for this plugin (writes estimateDisplayCurves: true).");
     reg(_estimateGrCheck, @"estimateGrMeter: lets Console 1 estimate a gain reduction meter (writes estimateGrMeter: true). Only possible for mapType Comp.");
     reg(_chkLabels[1], @"estimateGrMeter: lets Console 1 estimate a gain reduction meter (writes estimateGrMeter: true). Only possible for mapType Comp.");
-    reg(_fakeThresholdCheck, @"FakeThreshold: adds a virtual parameter FakeThreshold last in the list and writes externalThreshold 1.0 (locks \"last id\"). Mostly used to control the threshold of 1176-style compressors instead of using both input and output. Can also act as headroom, like shift_input gain in Pre.");
-    reg(_chkLabels[2], @"FakeThreshold: adds a virtual parameter FakeThreshold last in the list and writes externalThreshold 1.0 (locks \"last id\"). Mostly used to control the threshold of 1176-style compressors instead of using both input and output. Can also act as headroom, like shift_input gain in Pre.");
+    reg(_fakeThresholdCheck, @"FakeThreshold: adds a virtual parameter last in the list and writes externalThreshold 1.0 (locks \"last id\"). Lets you control the threshold of 1176-style compressors; can also act as headroom, like shift_input gain in Pre.");
+    reg(_chkLabels[2], @"FakeThreshold: adds a virtual parameter last in the list and writes externalThreshold 1.0 (locks \"last id\"). Lets you control the threshold of 1176-style compressors; can also act as headroom, like shift_input gain in Pre.");
     NSString* tMeters = @"meters: the plugin's meters (read-only parameters and gain reduction). They can only be edited for Comp and Shape maps. Tick one to use it as the map's meter reduction.";
     reg(_meterLabel, tMeters); reg(_meterTable, tMeters);
     reg(_meterAddBtn, @"Add a meter to this map. Only for Comp and Shape maps.");
