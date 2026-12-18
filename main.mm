@@ -7010,7 +7010,7 @@ static NSWindow* sAboutWindow = nil;
         return false;
     };
 
-    const CGFloat padX = 18, cellW = 92, mainH = 64, pitch = 74, headH = 40, footH = 8;
+    const CGFloat padX = 18, cellW = 120, mainH = 66, pitch = 84, headH = 24, footH = 8;
     const double lastLevel = 3.5 + (extra > 0 ? 1 + floor((extra - 1) / 4.0) : 0);
     const CGFloat pw = padX * 2 + 4 * cellW;
     const CGFloat ph = headH + (CGFloat)lastLevel * pitch + mainH + footH;
@@ -7110,7 +7110,7 @@ static NSWindow* sAboutWindow = nil;
     const NSRect b = _ctlPage.bounds;
     if (_ctlGrid && _ctlLW > 0 && _ctlLH > 0) {
         const CGFloat legH = _ctlLegend ? 40 : 0;
-        const CGFloat k = MAX(0.3, MIN(1.25, MIN((b.size.width - 40) / _ctlLW, (b.size.height - 40 - legH) / _ctlLH)));
+        const CGFloat k = MAX(0.3, MIN(2.0, MIN((b.size.width - 24) / _ctlLW, (b.size.height - 24 - legH) / _ctlLH)));
         const NSSize sz = NSMakeSize(floor(_ctlLW * k), floor(_ctlLH * k));
         _ctlGrid.frame = NSMakeRect(floor((b.size.width - sz.width) / 2), legH + floor((b.size.height - legH - sz.height) / 2), sz.width, sz.height);
         [_ctlGrid setBoundsSize:NSMakeSize(_ctlLW, _ctlLH)];
