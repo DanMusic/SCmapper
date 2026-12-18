@@ -3293,9 +3293,9 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     NSTableColumn* cName = [[NSTableColumn alloc] initWithIdentifier:@"name"];
     cName.title = @"name";
-    cName.width = 286;
-    cName.minWidth = 286;
-    cName.maxWidth = 286;
+    cName.width = 346;
+    cName.minWidth = 346;
+    cName.maxWidth = 346;
     cName.resizingMask = (NSTableColumnResizingOptions)0;
     cName.editable = NO;
     [(NSCell*)cName.dataCell setEditable:NO];
@@ -3311,9 +3311,9 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
     NSTableColumn* cDisp = [[NSTableColumn alloc] initWithIdentifier:@"displayName"];
     cDisp.title = @"displayName";
-    cDisp.width = 160;
-    cDisp.minWidth = 160;
-    cDisp.maxWidth = 160;
+    cDisp.width = 100;
+    cDisp.minWidth = 100;
+    cDisp.maxWidth = 100;
     cDisp.resizingMask = NSTableColumnUserResizingMask;
     cDisp.editable = YES;
     [(NSCell*)cDisp.dataCell setEditable:YES];
