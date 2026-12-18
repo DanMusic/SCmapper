@@ -3632,6 +3632,23 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         NSView* grow[] = { _table.enclosingScrollView, _ctlPage };
         for (NSView* v : grow) { if (!v) continue; NSRect f = v.frame; f.size.height += 10; v.frame = f; }
     }
+    {   // the tabs in a box of their own, Copy/Paste at its right end; the search field and the view switch in the row under it
+        const CGFloat BW = W - 464;
+        SCCardView* tb = [[SCCardView alloc] initWithFrame:NSMakeRect(20, H - 136, BW, 40)];
+        tb.radius = 9;
+        tb.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+        [c addSubview:tb positioned:NSWindowBelow relativeTo:_tabScroll];
+        _tabScroll.frame = NSMakeRect(28, H - 130, BW - 132, 28);
+        _plusBtn.frame = NSMakeRect(28, H - 130, 34, 26);
+        _mapCopyBtn.frame = NSMakeRect(20 + BW - 8 - 64, H - 129, 30, 26);
+        _mapPasteBtn.frame = NSMakeRect(20 + BW - 8 - 30, H - 129, 30, 26);
+        NSView* row[] = { _filterField, _viewSwitch };
+        for (NSView* v : row) { NSRect f = v.frame; f.origin.y = H - 170; v.frame = f; }
+        { NSRect f = _completeBtn.frame; f.origin.y = H - 168; _completeBtn.frame = f; }
+        NSView* tall[] = { _table.enclosingScrollView, _ctlPage };
+        for (NSView* v : tall) { if (!v) continue; NSRect f = v.frame; f.size.height = H - 198; v.frame = f; }
+        _viewSwitch.selectedSegmentBezelColor = scDyn(0x585A64, 0x8E8E98);          // the chosen button is a lighter grey, not blue
+    }
     c.autoresizesSubviews = NO;                                  // move everything that exists to the right, then widen the window
     for (NSView* v in c.subviews) { NSRect f = v.frame; f.origin.x += LEFT - 12; v.frame = f; }
     [_window setContentSize:NSMakeSize(W + LEFT - 16, H)];

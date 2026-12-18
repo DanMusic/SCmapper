@@ -56,8 +56,8 @@ Follows C1 MIDI and Plugin Scanner (their CLAUDE.md, "UI redesign") so the three
    box and directly above it (not centred in the whole bar) - after the middle box's width is fixed. Help on/off stays in Settings.
    Some help texts are long: shorten a few of them when the field's width is decided. The text colour is the grey SC_SECOND (Dan, 18/12).
 5. (DONE, apply_head69) Top box of the middle area: show displayName; below it "Vendor - the plugin name as people see it in their DAW" (NOT the .vst3 file name in brackets); the vendor for both Maps and Plugins.
-6. Map tabs in their own box (clearly apart from Controls/Parameters) with Copy/Paste at the right end of that box.
-7. Lower box in the middle: Controls | Parameters at the far right, then the search field. The two buttons are NOT blue: the chosen one is only a lighter shade (the blue tab above is enough).
+6. (DONE, apply_tabs72) Map tabs in their own box (clearly apart from Controls/Parameters) with Copy/Paste at the right end of that box.
+7. (DONE, apply_tabs72) Lower box in the middle: Controls | Parameters at the far right, then the search field. The two buttons are NOT blue: the chosen one is only a lighter shade (the blue tab above is enough).
 8. Parameters table: columns id, name, value, displayName, mapsTo only (the rest is in the card). value, displayName and mapsTo MUST be editable in the table
    (reverses the choose-only decision of 17/12: direct editing makes making maps faster). Widths later, after the new font size.
 9. Controls design: after Parameters' width and the right side's height are fixed; use the C1 MIDI "Plugin maps" page (picture 3) as inspiration.
