@@ -2326,6 +2326,19 @@ static void scSaveDefaultsCache(const Entry& pe, NSString* modulePath) {
     [data writeToFile:f atomically:YES];
 }
 
+// Runs /usr/bin/ditto with these arguments (make or open a zip). YES when it finished without an error.
+static BOOL scRunDitto(NSArray<NSString*>* args) {
+    NSTask* t = [NSTask new];
+    t.executableURL = [NSURL fileURLWithPath:@"/usr/bin/ditto"];
+    t.arguments = args;
+    t.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+    t.standardError = [NSFileHandle fileHandleWithNullDevice];
+    NSError* err = nil;
+    if (![t launchAndReturnError:&err]) return NO;
+    [t waitUntilExit];
+    return t.terminationStatus == 0;
+}
+
 // What the maps in the SCMaps folder say about their plugin. The files are read as text (so a map with a small JSON error
 // still counts) and cached per file and modification time. Any number of maps per plugin, any file name.
 //   ids   = the pluginId of every map
@@ -4557,6 +4570,32 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         nt2.textColor = SC_SECOND;
         nt2.frame = NSMakeRect(x2, y2 + 138 + 14, w2, 48);
         [pg addSubview:nt2];
+        y2 += 138 + 14 + 48 + 22;                                // BACKUP OF ALL MAPS: a zip on the Desktop, and a way to put it back
+        text(@"BACKUP OF ALL MAPS", secF, SC_SECOND, NSMakeRect(x2, y2, w2, 14));
+        y2 += 20;
+        SCCardView* cv3 = [[SCCardView alloc] initWithFrame:NSMakeRect(x2, y2, w2, 92)];
+        [pg addSubview:cv3];
+        SCFillView* sp3 = [[SCFillView alloc] initWithFrame:NSMakeRect(x2 + 1, y2 + 46, w2 - 2, 1)];
+        sp3.fillColor = SC_LINE;
+        [pg addSubview:sp3];
+        NSArray* rows3 = @[
+            @[ @"Zip of all maps, on the Desktop", @"Back Up...", @"backupAllMaps:",
+               @"Make a zip with a copy of every .json file in the SCMaps folder, on the Desktop. Keep it somewhere safe. Menu: File > Back Up All Maps..." ],
+            @[ @"Put maps back from a zip", @"Restore...", @"restoreMapsFromZip:",
+               @"Choose a zip made with Back Up and put its maps back. Only valid maps are restored, and a map it replaces is saved in Backups first. Menu: File > Restore Maps from Zip..." ] ];
+        for (NSUInteger i = 0; i < 2; ++i) {
+            NSArray* r3 = rows3[i];
+            text(r3[0], [NSFont systemFontOfSize:13], SC_TEXT, NSMakeRect(x2 + 16, y2 + 46 * i + 14, w2 - 16 - 140, 18));
+            NSButton* bb3 = [NSButton buttonWithTitle:r3[1] target:self action:NSSelectorFromString(r3[2])];
+            bb3.frame = NSMakeRect(x2 + w2 - 16 - 124, y2 + 46 * i + 8, 124, 30);
+            [pg addSubview:bb3];
+            [_helpTexts setObject:r3[3] forKey:bb3];
+        }
+        NSTextField* nt3 = [NSTextField wrappingLabelWithString:@"Only valid map files are ever put back in the SCMaps folder."];
+        nt3.font = [NSFont systemFontOfSize:12];
+        nt3.textColor = SC_SECOND;
+        nt3.frame = NSMakeRect(x2, y2 + 92 + 14, w2, 32);
+        [pg addSubview:nt3];
     }
     y += 92 + 14;
     text(@"SCmapper only writes map files to the maps folder. Nothing else is ever added there.", [NSFont systemFontOfSize:12], SC_SECOND, NSMakeRect(x, y, w, 16));
@@ -4615,6 +4654,117 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
     _helpBtn.state = sw.state;
     [self helpToggled:nil];
 }
+// Settings > Backup of all maps > Back Up..., File > Back Up All Maps...: a zip on the Desktop with a copy of every .json file in the SCMaps folder.
+- (void)backupAllMaps:(id)sender {
+    [_window makeFirstResponder:nil];
+    NSFileManager* fm = [NSFileManager defaultManager];
+    NSString* dir = scMapsFolder();
+    NSMutableArray<NSString*>* files = [NSMutableArray array];
+    for (NSString* f in dir ? [fm contentsOfDirectoryAtPath:dir error:nil] : @[])
+        if (![f hasPrefix:@"."] && [f.pathExtension caseInsensitiveCompare:@"json"] == NSOrderedSame) [files addObject:f];
+    if (files.count == 0) { [self setStatusText:@"There are no maps in the SCMaps folder to back up."]; return; }
+    NSDateFormatter* df = [NSDateFormatter new];
+    df.dateFormat = @"yyyy-MM-dd 'at' HH-mm-ss";
+    df.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    NSString* base = [@"SCmapper maps " stringByAppendingString:[df stringFromDate:[NSDate date]]];
+    NSString* stage = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    NSString* inner = [stage stringByAppendingPathComponent:base];
+    [fm createDirectoryAtPath:inner withIntermediateDirectories:YES attributes:nil error:nil];
+    NSUInteger n = 0;
+    for (NSString* f in files) {
+        NSString* src = [dir stringByAppendingPathComponent:f];
+        if (![[fm attributesOfItemAtPath:src error:nil].fileType isEqualToString:NSFileTypeRegular]) continue;
+        if ([fm copyItemAtPath:src toPath:[inner stringByAppendingPathComponent:f] error:nil]) ++n;
+    }
+    NSString* zip = [desktopPath() stringByAppendingPathComponent:[base stringByAppendingString:@".zip"]];
+    const BOOL ok = n > 0 && desktopPath() && scRunDitto(@[ @"-c", @"-k", @"--norsrc", @"--noextattr", @"--noqtn", @"--noacl", @"--keepParent", inner, zip ]);
+    [fm removeItemAtPath:stage error:nil];
+    if (!ok) { [self setStatusText:@"The backup could not be made."]; return; }
+    [self setStatusText:[NSString stringWithFormat:@"Backed up %lu map%@ to the Desktop: %@", (unsigned long)n, n == 1 ? @"" : @"s", zip.lastPathComponent]];
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:zip] ]];
+}
+
+// Settings > Backup of all maps > Restore..., File > Restore Maps from Zip...: puts the maps of such a zip back in the SCMaps folder.
+// Only files that are valid maps ({ "maps": [ ... ] }) are put back, byte for byte; a map that is replaced is saved in Backups first.
+- (void)restoreMapsFromZip:(id)sender {
+    [_window makeFirstResponder:nil];
+    NSFileManager* fm = [NSFileManager defaultManager];
+    NSString* dir = scMapsFolder();
+    if (!dir) { [self setStatusText:@"The SCMaps folder could not be opened."]; return; }
+    NSOpenPanel* op = [NSOpenPanel openPanel];
+    op.canChooseFiles = YES;
+    op.canChooseDirectories = NO;
+    op.allowsMultipleSelection = NO;
+    op.allowedFileTypes = @[ @"zip" ];
+    op.prompt = @"Restore";
+    op.message = @"Choose a zip made with Back Up All Maps";
+    if (desktopPath()) op.directoryURL = [NSURL fileURLWithPath:desktopPath()];
+    if ([op runModal] != NSModalResponseOK || !op.URL) return;
+    NSString* tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:[[NSUUID UUID] UUIDString]];
+    [fm createDirectoryAtPath:tmp withIntermediateDirectories:YES attributes:nil error:nil];
+    if (!scRunDitto(@[ @"-x", @"-k", op.URL.path, tmp ])) {
+        [fm removeItemAtPath:tmp error:nil];
+        [self setStatusText:@"That zip could not be opened."];
+        return;
+    }
+    NSMutableDictionary<NSString*, NSData*>* good = [NSMutableDictionary dictionary];        // file name -> the file as it is
+    NSUInteger skipped = 0, seen = 0;
+    for (NSString* rel in [fm enumeratorAtPath:tmp]) {
+        if ([rel.lastPathComponent hasPrefix:@"."] || [rel hasPrefix:@"__MACOSX"]) continue;     // the Mac's own extras are not counted
+        NSString* full = [tmp stringByAppendingPathComponent:rel];
+        NSDictionary* at = [fm attributesOfItemAtPath:full error:nil];
+        if (![at.fileType isEqualToString:NSFileTypeRegular]) continue;                          // folders and links are ignored
+        if (++seen > 5000) break;
+        if ([rel.pathExtension caseInsensitiveCompare:@"json"] != NSOrderedSame || at.fileSize > 20u * 1024u * 1024u) { ++skipped; continue; }
+        NSData* d = [NSData dataWithContentsOfFile:full];
+        id root = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        if (![root isKindOfClass:[NSDictionary class]] || ![root[@"maps"] isKindOfClass:[NSArray class]]) { ++skipped; continue; }
+        good[rel.lastPathComponent] = d;
+    }
+    [fm removeItemAtPath:tmp error:nil];
+    if (good.count == 0) {
+        NSAlert* a = [NSAlert new];
+        a.messageText = @"No maps in that zip";
+        a.informativeText = @"The zip has no valid map files (.json files with a \"maps\" list), so nothing was restored.";
+        [a addButtonWithTitle:@"OK"];
+        [a runModal];
+        return;
+    }
+    NSMutableArray<NSString*>* names = [[good allKeys] mutableCopy];
+    [names sortUsingSelector:@selector(localizedStandardCompare:)];
+    NSUInteger replaced = 0;
+    for (NSString* nm in names) if ([fm fileExistsAtPath:[dir stringByAppendingPathComponent:nm]]) ++replaced;
+    NSAlert* ask = [NSAlert new];
+    ask.alertStyle = NSAlertStyleWarning;
+    ask.messageText = [NSString stringWithFormat:@"Restore %lu map%@?", (unsigned long)names.count, names.count == 1 ? @"" : @"s"];
+    NSMutableString* info = [NSMutableString stringWithFormat:@"From %@.\n\n", op.URL.lastPathComponent];
+    if (replaced) [info appendFormat:@"%lu of them %@ the same file name as %@ in the SCMaps folder and replace%@ %@. The old %@ saved in Backups first (File > Restore from Backup... brings %@ back).\n\n",
+                   (unsigned long)replaced, replaced == 1 ? @"has" : @"have", replaced == 1 ? @"a map" : @"maps", replaced == 1 ? @"s" : @"", replaced == 1 ? @"it" : @"them",
+                   replaced == 1 ? @"version is" : @"versions are", replaced == 1 ? @"it" : @"one"];
+    else [info appendString:@"None of them is in the SCMaps folder now, so nothing is replaced.\n\n"];
+    if (skipped) [info appendFormat:skipped == 1 ? @"%lu file in the zip is not a valid map and is skipped.\n\n" : @"%lu files in the zip are not valid maps and are skipped.\n\n", (unsigned long)skipped];
+    [info appendString:@"Maps in the folder that are not in the zip stay as they are."];
+    ask.informativeText = info;
+    [ask addButtonWithTitle:@"Restore"];
+    [ask addButtonWithTitle:@"Cancel"];
+    if ([ask runModal] != NSAlertFirstButtonReturn) { [self setStatusText:@"Cancelled - nothing was restored."]; return; }
+    NSUInteger done = 0;
+    BOOL openOne = NO;
+    for (NSString* nm in names) {
+        NSString* dest = [dir stringByAppendingPathComponent:nm];
+        if ([fm fileExistsAtPath:dest]) scBackupFile(dest);
+        if ([good[nm] writeToFile:dest atomically:YES]) {
+            ++done;
+            if (_filePath && [_filePath isEqualToString:dest]) openOne = YES;
+        }
+    }
+    [self reloadPluginList];
+    NSString* msg = [NSString stringWithFormat:@"Restored %lu map%@ from %@.", (unsigned long)done, done == 1 ? @"" : @"s", op.URL.lastPathComponent];
+    if (done < names.count) msg = [msg stringByAppendingFormat:@"   -   %lu could not be written.", (unsigned long)(names.count - done)];
+    if (openOne) msg = [msg stringByAppendingString:@"   -   The map that is open was among them: open it again to see the restored version."];
+    [self setStatusText:msg];
+}
+
 // Settings > Backups of maps you changed, File > Manage Map Backups...: the older versions that are kept when a map is saved over
 // (~/Library/Application Support/SCmapper/Backups/<file name>/<time>.json) can be looked at or moved to the Trash here.
 - (void)manageMapBackups:(id)sender {
@@ -9057,6 +9207,10 @@ int main(int argc, const char* argv[]) {
         miRestore.target = d;
         NSMenuItem* miMapBk = [file addItemWithTitle:@"Manage Map Backups..." action:@selector(manageMapBackups:) keyEquivalent:@""];
         miMapBk.target = d;
+        NSMenuItem* miZipBk = [file addItemWithTitle:@"Back Up All Maps..." action:@selector(backupAllMaps:) keyEquivalent:@""];
+        miZipBk.target = d;
+        NSMenuItem* miZipRs = [file addItemWithTitle:@"Restore Maps from Zip..." action:@selector(restoreMapsFromZip:) keyEquivalent:@""];
+        miZipRs.target = d;
         NSMenuItem* miFolder = [file addItemWithTitle:@"Show Maps Folder in Finder" action:@selector(showMapsFolder:) keyEquivalent:@""];
         miFolder.target = d;
         [file addItem:[NSMenuItem separatorItem]];

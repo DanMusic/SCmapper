@@ -33,6 +33,8 @@ SCmapper release notes
   (they are also in the File menu).
 - Backups of maps: Settings > Your files > Manage... (and File > Manage Map Backups...) shows how many older versions are kept,
   opens the folder in Finder, and can move all of them to the Trash.
+- Settings > Backup of all maps (and File > Back Up All Maps... / Restore Maps from Zip...): a zip on the Desktop with a copy of
+  every map, and a way to put the maps back. Only valid map files are put back, and a map that is replaced is saved in Backups first.
 - The check report only names the files that have problems; the files that are fine are only counted.
 - Choosing a plugin in the Plugins list no longer jumps to the Maps list. The list stays, the open plugin is highlighted,
   and the status line says if maps for that plugin already exist.
