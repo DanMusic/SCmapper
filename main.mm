@@ -5415,8 +5415,8 @@ static NSWindow* sAboutWindow = nil;
     reg(_resetBtn, @"Sets every value in this map (or in all maps for this plugin) back to the plugin's own default value. You choose first, and it can be undone. Console 1 sets the map's values when it loads the plugin, so this gives the plugin's normal start sound. On Comp and Shape maps External S/C is left as it is, so it keeps receiving the side-chain from Console 1.");
     reg(_completeBtn, @"Some parameters are missing id, paramId, name or value (yellow cells). This fills them in from the plugin's own parameter list - you see what will be filled in before anything changes. A missing value is suggested from the plugin's default value. The button disappears when everything is filled in.");
     reg(_saveBtn, @"Save all maps to the SCMaps folder. Greyed out when nothing has changed since the file was opened or saved. The app warns first if something looks wrong, for instance the same mapsTo used twice. Shortcut: Cmd+S.");
-    reg(_vendorLabel, @"The plugin's vendor and its name as you see it in your DAW. Only shown here: it is not written to the file.");
-    reg(_nameLabel, @"The map's displayName: what Console 1 shows for this plugin. If it is empty, the plugin's own name is shown.");
+    reg(_vendorLabel, @"The plugin's vendor and its name as you see it in your DAW. Both are only known when the plugin is installed: without it you only see what the map file itself holds. Only shown here, not written to the file.");
+    reg(_nameLabel, @"The map's displayName: what Console 1 shows for this plugin. If it is empty, the plugin's own name is shown (the full name and the vendor line below need the plugin to be installed).");
     reg(_idLabel, @"The plugin's id (pluginId) as it is written to the file.");
     reg(_statusBox, @"Help for whatever the pointer is over. Messages about what the app has just done show here for a few seconds.");
     for (NSInteger i = 0; i < 8; ++i) {                                                                // the SELECTED card
