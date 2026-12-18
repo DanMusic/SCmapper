@@ -113,46 +113,51 @@ already exists.</p>
 
 <section class="band"><div class="wrap">
 <h2>The window</h2>
-<figure class="shot"><img src="images/image_window_dark.png" alt="The Maps page with a map open in the Controls view"><figcaption>A map open in the Controls view. Left: the sidebar and the list. Middle: the Console 1 controls.
-Right: the cards for the chosen control and for the map.</figcaption></figure>
+<figure class="shot"><img src="images/image_window_dark.png" width="1300" height="719" alt="The Maps page with a map open in the Controls view"><figcaption>A map open in the Controls view. Left: the sidebar and the list of maps. Middle: the Console 1's controls.
+Right: the card of the chosen control, and the MAP card.</figcaption></figure>
 <div class="box">
 <h3>The sidebar</h3>
 <ul>
-<li><b>Maps</b> – your maps: the .json files in the SCMaps folder. Click one to open it.</li>
-<li><b>Plugins</b> – your installed VST3 plugins. Click one to make a map for it.</li>
+<li><b>Maps</b> – your maps: the .json files in the SCMaps folder. Click one to open it. The number beside it is how many there are.</li>
+<li><b>Plugins</b> – your installed VST3 plugins. Click one to make a map for it. The number beside it is how many there are.</li>
 <li><b>Settings</b> – appearance, window size, plugin scan, help, your folders and the tools for map files.</li>
 <li><b>Guide</b> – this guide, in your browser.</li>
 </ul>
 <h3>The list</h3>
-<p>Next to the sidebar: the maps or the plugins, with a search field and a vendor filter. The round file button beside
+<p>Next to the sidebar: the maps or the plugins, with a search field and a vendor filter. On the Maps page the round file button beside
 the search field (<b>Open JSON…</b>) opens a map file from anywhere, for example one outside the SCMaps folder.</p>
 <h3>The toolbar</h3>
 <ul>
-<li>The name of the plugin or map, and the <b>status</b>. The status shows what SCmapper has just done for a few seconds.
-Otherwise it shows help for whatever the pointer is over.</li>
-<li><b>Controls | Parameters</b> – two views of the same map.</li>
-<li><b>Learn</b>, <b>Open plugin GUI</b>, undo and redo, the help button and <b>Save…</b>.</li>
+<li>The page's name on the left.</li>
+<li>The <b>status</b> in the middle. It shows what SCmapper has just done, for a few seconds. Otherwise it shows help for
+whatever the pointer is over.</li>
+<li><b>Open plugin GUI</b> (it reads <b>Close plugin GUI</b> while the window is open), undo and redo, and <b>Save…</b>.</li>
 </ul>
-<h3>The two views</h3>
+<h3>The map</h3>
 <ul>
-<li><b>Controls</b> shows the controls of the Console 1 for the map's mapType. Click one to give it a parameter.</li>
+<li>One tab for each map, with <b>+</b> to add a map and two small buttons to copy and paste a map.</li>
+<li>Under the tabs, <b>Controls | Parameters</b>: two views of the same map.
+<ul>
+<li><b>Controls</b> shows the Console 1's controls for the map's mapType. Click one to give it a parameter.</li>
 <li><b>Parameters</b> shows a table with all of the plugin's parameters. See <a href="#the-parameter-table">The parameter table</a>.</li>
+</ul></li>
 </ul>
 <h3>The right-hand column</h3>
 <ul>
 <li>At the top: <b>Restore from backup…</b> and <b>Reset values to defaults…</b>.</li>
-<li><b>SELECTED</b> – the control (Controls) or parameter (Parameters) you chose, and the fields that change it.</li>
+<li>The top card is named after the control (Controls) or the parameter (Parameters) you chose. Its fields change that
+control or parameter, and the <b>Learn</b> button is in its corner.</li>
 <li><b>MAP</b> – the map's own fields: mapName, mapType, displayName and the others. See <a href="#the-map-card">The MAP card</a>.</li>
 </ul>
 <h3>Help while you work</h3>
-<p>Move the pointer over any button, field or column, and a short help text appears in the toolbar's status field. The
-<b>?</b> button in the toolbar (⌘/) turns the help on or off.</p>
+<p>Move the pointer over any button, field or column, and a short help text appears in the status field. You can turn the
+hints off in <b>Settings</b> (<b>View › Show/Hide Help Line</b> does the same).</p>
 </div>
 </div></section>
 
 <section class="band"><div class="wrap">
 <h2>Making a map</h2>
-<figure class="shot"><img src="images/image_plugins_dark.png" alt="The Plugins page"><figcaption>The Plugins page. A tick means a map for the plugin already exists. The plugin that is open is
+<figure class="shot"><img src="images/image_plugins_dark.png" width="1300" height="719" alt="The Plugins page"><figcaption>The Plugins page. A tick means a map for the plugin already exists. The plugin that is open is
 highlighted.</figcaption></figure>
 <div class="box">
 <ol>
@@ -187,39 +192,44 @@ something unsaved, SCmapper asks first. <b>Save As…</b> (⇧⌘S) in the File 
 
 <section class="band"><div class="wrap">
 <h2>Controls and Learn</h2>
-<figure class="shot"><img src="images/image_learn_dark.png" alt="The Controls view with Learn switched on"><figcaption>Learn is on and waiting: one control is orange. The legend under the controls tells what the looks mean.</figcaption></figure>
+<figure class="shot"><img src="images/image_learn_dark.png" width="1300" height="719" alt="The Controls view with Learn switched on"><figcaption>Learn is on and waiting: the control that is waiting has a thick blue ring. The legend under the controls tells what the looks mean.</figcaption></figure>
 <div class="box">
-<p>The <b>Controls</b> view is the Console 1 itself, for the map's mapType. A control with a parameter shows it. Click a
-control to choose it, then pick its parameter in the <b>SELECTED</b> card on the right.</p>
+<p>The <b>Controls</b> view is the Console 1 itself, for the map's mapType. A control with a parameter has a light ring and
+shows its name. Click a control to choose it (it gets a thin blue ring), then pick its parameter in the <b>Parameter</b> field
+of the top card on the right.</p>
 <h3>Learn</h3>
 <p>Instead of scrolling through the parameters, touch the plugin:</p>
 <ol>
-<li>Press <b>Learn</b>. The plugin's window opens for you.</li>
-<li>Click a control in the grid. It turns <span class="o">orange</span>: it is waiting.</li>
+<li>Press <b>Learn</b>, in the corner of the top card. It turns blue, and the plugin's window opens for you.</li>
+<li>Click a control in the grid. It gets a thick blue ring: it is waiting. (A control you had already chosen starts waiting at once.)</li>
 <li>Move the matching control in the plugin's window. The parameter you moved is given to the control.</li>
+<li>Go on with the next control. Press <b>Learn</b> again when you are done.</li>
 </ol>
 <ul>
-<li>The <b>Shift</b> button in the grid works like the Shift button on the Console 1: press it first, and the controls are the
-Shift functions of the same places. A control with an orange dot has a Shift function.</li>
+<li>The <b>Shift</b> button at the bottom of the grid works like the Shift button on the Console 1: press it first, and the controls
+are the Shift functions of the same places. A control with a small orange dot has a Shift function.</li>
 <li>Click a control that already has a parameter to choose another. <b>Option-click</b> clears a control.</li>
-<li>Learn only chooses which parameter belongs to a control. It does not change the values. To take values from the plugin,
-use <b>Open plugin GUI</b> without Learn.</li>
+<li>Learn only chooses which parameter belongs to a control. It does not change the values: the plugin's controls go back to the
+table's values when Learn is off. To take values from the plugin, use <b>Open plugin GUI</b> without Learn.</li>
 <li>The legend under the grid tells what the looks mean: not assigned, has a parameter, chosen, Learn is waiting, Shift
 function assigned.</li>
 </ul>
 <p class="note">Learn needs the plugin's window, so it only works for a map made from a VST3 plugin, or an opened .json whose
-plugin SCmapper finds. It does not work on Softube's own <span class="k">SCMap_…</span> files.</p>
+plugin SCmapper finds. It does not work on Softube's own <span class="k">SCMap_…</span> files, or on a Pre map, which has no
+controls to learn.</p>
 </div>
 </div></section>
 
 <section class="band"><div class="wrap">
 <h2>The parameter table</h2>
-<figure class="shot"><img src="images/image_parameters_dark.png" alt="The Parameters view"><figcaption>The Parameters view. Values in blue differ from the plugin's own defaults. A yellow cell is missing something.</figcaption></figure>
+<figure class="shot"><img src="images/image_parameters_dark.png" width="1300" height="719" alt="The Parameters view"><figcaption>The Parameters view. Values in blue differ from the plugin's own defaults. A yellow cell has a problem: here the displayName is longer than 13 characters.</figcaption></figure>
 <div class="box">
-<p>One row for every parameter the plugin reports. Click a cell and type, or drag a value up and down. Esc cancels typing.
-The filter above the table (⌘F) shows only the rows that match some text.</p>
+<p>One row for every parameter the plugin reports. The table shows <b>id</b>, <b>name</b>, <b>value</b>, <b>displayName</b> and
+<b>mapsTo</b>. Click a row and the top card on the right shows the rest: the parameter's id and type under its name, and the fields
+below. Click a cell and type, or drag a value up and down. Esc cancels typing. The filter above the table (⌘F) shows only the
+rows that match some text.</p>
 <table>
-<tr><th>Column</th><th>What it is</th></tr>
+<tr><th>Column or field</th><th>What it is</th></tr>
 <tr><td><b>id</b></td><td>The parameter's number in this map, counted from 0. Use <b>last id</b> in the MAP card to cut the list short.</td></tr>
 <tr><td><b>name</b></td><td>The parameter's name as the plugin reports it. Read only.</td></tr>
 <tr><td><b>mapsTo</b></td><td>Which Console 1 control moves this parameter. The choices depend on the mapType. Each choice can only be used once per map.</td></tr>
@@ -343,7 +353,7 @@ map that is replaced is saved in Backups first. Maps in the folder that are not 
 
 <section class="band"><div class="wrap">
 <h2>Checking map files</h2>
-<figure class="shot"><img src="images/image_check_dark.png" alt="The result of Check Folder"><figcaption>Check Folder after a test: only the files with problems are listed.</figcaption></figure>
+<figure class="shot"><img src="images/image_check_dark.png" width="600" height="568" alt="The result of Check Folder"><figcaption>Check Folder after a test: only the files with problems are listed, and nothing has been changed yet.</figcaption></figure>
 <div class="box">
 <p>Console 1 only accepts exactly the right format. A map written by hand, or by another program, can have a small mistake
 that makes Console 1 ignore it, for example an extra comma. In <b>Settings</b>, under <b>Check map files</b>:</p>
@@ -353,6 +363,8 @@ problems. Files without problems are not listed.</li>
 <li><b>Check File…</b> tests one file.</li>
 <li><b>Backups of fixed files › Manage…</b> shows the copies of the originals that were made before a fix.</li>
 </ul>
+<p>The result has four buttons: <b>Fix problems…</b> lets you correct the problems file by file, <b>Fix commas…</b> removes extra
+commas (and nothing else), <b>Copy list</b> copies the list, and <b>Close</b> closes it.</p>
 <p>Checking never changes anything. When a problem can be fixed (extra commas, ids and names that differ from the plugin,
 missing fields), SCmapper shows what would change and does nothing until you choose to fix. The originals are saved first.</p>
 </div>
@@ -360,7 +372,7 @@ missing fields), SCmapper shows what would change and does nothing until you cho
 
 <section class="band"><div class="wrap">
 <h2>Settings</h2>
-<figure class="shot"><img src="images/image_settings_light.png" alt="The Settings page in the light look"><figcaption>Settings, with Appearance set to Light.</figcaption></figure>
+<figure class="shot"><img src="images/image_settings_light.png" width="1300" height="719" alt="The Settings page in the light look"><figcaption>Settings, with Appearance set to Light.</figcaption></figure>
 <div class="box">
 <ul>
 <li><b>Appearance</b> – <b>Automatic</b> (like the Mac), <b>Dark</b> or <b>Light</b>.</li>
@@ -369,7 +381,8 @@ corner, or use <b>View › Zoom In / Zoom Out / Actual Size</b>. The size is rem
 <li><b>Installed plugins</b> – how many plugins SCmapper found, when they were last read, and how many could not be read
 (<b>Show…</b> lists those files). <b>Scan Plugins Again</b> finds new or updated plugins. It only reads the new or changed
 ones, so it is quick.</li>
-<li><b>Help</b> – show a hint when the pointer is over a button, field or column.</li>
+<li><b>Help</b> – a switch for the hints that appear in the status field when the pointer is over a button, field or column.
+<b>View › Show/Hide Help Line</b> does the same.</li>
 <li><b>Your files</b> – the maps folder in Finder, and the backups of the maps you changed.</li>
 <li><b>Check map files</b> and <b>Backup of all maps</b> – see above.</li>
 </ul>
@@ -386,7 +399,6 @@ ones, so it is quick.</li>
 <tr><td><span class="k">⌘Z</span> · <span class="k">⇧⌘Z</span></td><td>Undo · Redo</td></tr>
 <tr><td><span class="k">⌘F</span></td><td>Find in the table</td></tr>
 <tr><td><span class="k">⌘G</span></td><td>Open or close the plugin's window</td></tr>
-<tr><td><span class="k">⌘/</span></td><td>Show or hide the help line</td></tr>
 <tr><td><span class="k">⌘+</span> · <span class="k">⌘−</span> · <span class="k">⌘0</span></td><td>Zoom in · Zoom out · Actual size</td></tr>
 <tr><td><span class="k">⌘,</span></td><td>Settings</td></tr>
 <tr><td><span class="k">⌘?</span></td><td>This guide</td></tr>
