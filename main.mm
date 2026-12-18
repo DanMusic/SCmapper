@@ -3648,6 +3648,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         NSView* tall[] = { _table.enclosingScrollView, _ctlPage };
         for (NSView* v : tall) { if (!v) continue; NSRect f = v.frame; f.size.height = H - 198; v.frame = f; }
         _viewSwitch.selectedSegmentBezelColor = scDyn(0x585A64, 0x8E8E98);          // the chosen button is a lighter grey, not blue
+        { NSRect f = _viewSwitch.frame; f.origin.x = 20; _viewSwitch.frame = f; _viewSwitch.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin; }   // far left
+        { NSRect f = _filterField.frame; f.origin.x = 20 + 190 + 12; _filterField.frame = f; }                                                  // the search field right after it
     }
     c.autoresizesSubviews = NO;                                  // move everything that exists to the right, then widen the window
     for (NSView* v in c.subviews) { NSRect f = v.frame; f.origin.x += LEFT - 12; v.frame = f; }
