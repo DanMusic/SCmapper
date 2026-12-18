@@ -6295,6 +6295,7 @@ static NSWindow* sAboutWindow = nil;
     sn.entries = _entries;
     sn.cur = _cur;
     _history.push_back(sn);
+    if (_history.size() > 200) _history.erase(_history.begin());          // every step is a copy of all maps: the oldest steps go (200 undo steps are kept)
     _hpos = (NSInteger)_history.size() - 1;
     _baseKey = k;
     [self updateUndoButtons];
