@@ -303,7 +303,7 @@ Do not put other files in that folder. SCmapper never does.</p>
 <p><b>Open plugin GUI</b> (⌘G) opens the plugin's own window. A control you move there changes the value in the table, and a
 value you change in the table moves the plugin's control. Use it to set the plugin up the way you want it to start.</p>
 <ul>
-<li>When you open a .json file, SCmapper finds its plugin in your VST3 folders. Open the plugin window first if you want to
+<li>When you open a .json file, SCmapper finds its plugin in the VST3 folder. Open the plugin window first if you want to
 add parameters above the file's last id: then <b>last id</b> can be raised, and the plugin's other parameters are added.</li>
 <li>If the plugin cannot be found, SCmapper says so, and you can choose the plugin file yourself.</li>
 </ul>
@@ -432,7 +432,8 @@ plugins' default values, the older versions of your maps (<span class="k">Backup
 <div class="box">
 <ul>
 <li><b>A plugin is not in the list</b> – press <b>Scan Plugins Again</b> in Settings. Only VST3 plugins in
-<span class="k">/Library/Audio/Plug-Ins/VST3</span> and <span class="k">~/Library/Audio/Plug-Ins/VST3</span> are found. A
+<span class="k">/Library/Audio/Plug-Ins/VST3</span> are found, because that is the folder Console 1 reads. A plugin that is only in your own
+<span class="k">~/Library/Audio/Plug-Ins/VST3</span> is not listed, and Console 1 could not use it either. A
 plugin SCmapper could not read is still in the list by its file name, and <b>Settings › Installed plugins › Show…</b> lists
 these files. Often it is a plugin made only for Intel Macs, blocked by macOS, or damaged: reinstalling or updating it may help.</li>
 <li><b>Console 1 does not show my map</b> – check that the file is in the SCMaps folder and that it is valid: <b>Check File…</b>

@@ -1770,15 +1770,20 @@ static int findAudioClassIndex(NSString* modulePath, const std::string& pluginId
     return -1;
 }
 
-// Looks for the plugin of an opened .json in the VST3 folders: first the exact path (with sub folder), then any .vst3 with the same
+// The one folder Console 1 reads plugins from (Dan, 18/12). SCmapper looks only here, so the plugin list never shows a plugin
+// that Console 1 could not use. ~/Library/Audio/Plug-Ins/VST3 is NOT searched.
+static NSString* const kVst3Folder = @"/Library/Audio/Plug-Ins/VST3";
+static BOOL scInVst3Folder(NSString* bundle) { return [bundle hasPrefix:[kVst3Folder stringByAppendingString:@"/"]]; }
+
+// Looks for the plugin of an opened .json in the VST3 folder: first the exact path (with sub folder), then any .vst3 with the same
 // file name below the folders. A file is only accepted when it really contains the pluginId.
 static NSString* findPluginByName(const std::string& pluginName, const std::string& pluginId, int& classIdx) {
     NSString* full = [NSString stringWithUTF8String:pluginName.c_str()];
     if (full.length == 0) return nil;
     NSString* leaf = [full lastPathComponent];
     if ([leaf isEqualToString:@".."] || [leaf isEqualToString:@"."]) return nil;   // review43
-    if ([full isAbsolutePath] || [[full pathComponents] containsObject:@".."]) full = leaf;   // never leave the VST3 folders
-    NSArray* roots = @[@"/Library/Audio/Plug-Ins/VST3", [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Audio/Plug-Ins/VST3"]];
+    if ([full isAbsolutePath] || [[full pathComponents] containsObject:@".."]) full = leaf;   // never leave the VST3 folder
+    NSArray* roots = @[kVst3Folder];
     NSFileManager* fm = [NSFileManager defaultManager];
     NSMutableArray* cands = [NSMutableArray array];
     for (NSString* r in roots) {
@@ -2115,7 +2120,7 @@ static void scDrawSelection(NSTableView* tv, NSRect clip) {
 }
 @end
 
-// ---------- Installed plugins: scan the VST3 folders, cache the list ----------
+// ---------- Installed plugins: scan the VST3 folder, cache the list ----------
 // The list is cached in ~/Library/Application Support/SCmapper/installed.json (NOT in the Softube SCMaps folder).
 static NSString* scSupportDir() {
     NSString* d = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/SCmapper"];
@@ -2157,7 +2162,7 @@ static int scListMode(const char* bundlePath, const char* outPath) {
 
 static NSArray<NSString*>* scVst3Bundles() {
     NSMutableArray* res = [NSMutableArray array];
-    NSArray* tops = @[ @"/Library/Audio/Plug-Ins/VST3", [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Audio/Plug-Ins/VST3"] ];
+    NSArray* tops = @[ kVst3Folder ];
     NSFileManager* fm = [NSFileManager defaultManager];
     for (NSString* top in tops) {
         NSDirectoryEnumerator* en = [fm enumeratorAtPath:top];
@@ -2265,6 +2270,7 @@ static NSArray<NSDictionary*>* scInstalledPlugins() {
     if (![root isKindOfClass:[NSDictionary class]]) { cached = res; cachedStamp = md; return res; }
     NSDictionary* bundles = root[@"bundles"];
     for (NSString* b in bundles) {
+        if (!scInVst3Folder(b)) continue;                  // an old scan may still hold plugins from ~/Library: not used any more
         for (NSDictionary* p in bundles[b][@"plugins"]) {
             NSMutableDictionary* m = [p mutableCopy]; m[@"bundle"] = b; [res addObject:m];
         }
@@ -4615,8 +4621,10 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         _setScanWhen.stringValue = @"-";
     } else {
         NSDictionary* bundles = [root[@"bundles"] isKindOfClass:[NSDictionary class]] ? root[@"bundles"] : @{};
-        NSInteger count = 0;
+        NSInteger count = 0, files = 0;
         for (NSString* b in bundles) {
+            if (!scInVst3Folder(b)) continue;              // an old scan may still hold plugins from ~/Library: not used any more
+            ++files;
             for (NSDictionary* pl in bundles[b][@"plugins"]) {
                 count++;
                 if (([pl[@"unread"] boolValue] || [pl[@"cid"] length] == 0) && ![bad containsObject:b]) [bad addObject:b];
@@ -4624,7 +4632,7 @@ static NSString* const kSelIdents[8] = { @"mapsTo", @"displayName", @"minValue",
         }
         [bad sortUsingSelector:@selector(caseInsensitiveCompare:)];
         _unreadBundles = bad;
-        _setScanFound.stringValue = [NSString stringWithFormat:@"%ld in %lu files", (long)count, (unsigned long)bundles.count];
+        _setScanFound.stringValue = [NSString stringWithFormat:@"%ld in %lu files", (long)count, (unsigned long)files];
         NSDateFormatter* df = scShownStamp();
         const double t = [root[@"scanned"] doubleValue];
         _setScanWhen.stringValue = t > 0 ? [df stringFromDate:[NSDate dateWithTimeIntervalSince1970:t]] : @"-";
@@ -5469,14 +5477,14 @@ static NSWindow* sAboutWindow = nil;
                 PluginLookup& pl = plugins[pid];
                 if (!pl.tried) {
                     pl.tried = true;
-                    [self setStatusText:@"Looking for the plugin in the VST3 folders ..."];
+                    [self setStatusText:@"Looking for the plugin in the VST3 folder ..."];
                     int idx = -1;
                     NSString* found = findPluginByName(pn, pid, idx);
                     if (!found) {
                         NSAlert* la = [NSAlert new];
                         la.alertStyle = NSAlertStyleWarning;
                         la.messageText = @"Plugin not found";
-                        la.informativeText = [NSString stringWithFormat:@"The plugin \"%@\" was not found in the VST3 folders (/Library/Audio/Plug-Ins/VST3 and ~/Library/Audio/Plug-Ins/VST3).\n\nYou can look for it yourself.", pnS];
+                        la.informativeText = [NSString stringWithFormat:@"The plugin \"%@\" was not found in the VST3 folder (/Library/Audio/Plug-Ins/VST3).\n\nYou can look for it yourself.", pnS];
                         [la addButtonWithTitle:@"Locate..."];
                         [la addButtonWithTitle:@"Skip"];
                         if ([la runModal] == NSAlertFirstButtonReturn) {
@@ -6821,7 +6829,7 @@ static NSWindow* sAboutWindow = nil;
 
 // ---------- Plugin GUI (window) ----------
 
-// With a .json open: find the plugin file it refers to (VST3 folders, or the user points to it). YES = _pluginPath is ready.
+// With a .json open: find the plugin file it refers to (the VST3 folder, or the user points to it). YES = _pluginPath is ready.
 - (BOOL)ensureGuiPlugin {
     if (_entries.empty()) return NO;
     if (_hasPluginDefaults) return _pluginPath != nil;
@@ -6830,7 +6838,7 @@ static NSWindow* sAboutWindow = nil;
     if (!want) want = @"";
     if (_pluginPath && [_guiLocatedId isEqualToString:want]) return YES;
 
-    [self setStatusText:@"Looking for the plugin in the VST3 folders ..."];
+    [self setStatusText:@"Looking for the plugin in the VST3 folder ..."];
     int idx = -1;
     NSString* found = findPluginByName(_entries[_cur].pluginName, pid, idx);
     if (!found) {
@@ -6838,7 +6846,7 @@ static NSWindow* sAboutWindow = nil;
         a.alertStyle = NSAlertStyleWarning;
         a.messageText = @"Plugin not found";
         a.informativeText = [NSString stringWithFormat:
-            @"The plugin \"%s\" that this file refers to was not found in the VST3 folders (/Library/Audio/Plug-Ins/VST3 and ~/Library/Audio/Plug-Ins/VST3).\n\nYou can look for it yourself.",
+            @"The plugin \"%s\" that this file refers to was not found in the VST3 folder (/Library/Audio/Plug-Ins/VST3).\n\nYou can look for it yourself.",
             _entries[_cur].pluginName.c_str()];
         [a addButtonWithTitle:@"Locate..."];
         [a addButtonWithTitle:@"OK"];
@@ -8878,7 +8886,7 @@ static NSWindow* sAboutWindow = nil;
                 ia.messageText = @"Some parameters are incomplete";
                 ia.informativeText = [NSString stringWithFormat:
                     @"%zu parameter%s a missing id, paramId, name or value (yellow in the table). The file cannot be saved until they are filled in.\n\n"
-                    @"The plugin can fill in most of them: it is looked up in the VST3 folders and the missing fields are taken from its parameter list. "
+                    @"The plugin can fill in most of them: it is looked up in the VST3 folder and the missing fields are taken from its parameter list. "
                     @"You see what will be filled in before anything is changed. (You can also do it later: Edit > Complete Missing Fields from Plugin.)",
                     nIncomplete, nIncomplete == 1 ? " has" : "s have"];
                 [ia addButtonWithTitle:@"Complete from plugin..."];
