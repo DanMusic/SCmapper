@@ -3023,20 +3023,20 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
     }
 
     _vendorLabel = [NSTextField labelWithString:@""];
-    _vendorLabel.frame = NSMakeRect(20, H - 82, 570, 18);
+    _vendorLabel.frame = NSMakeRect(20, H - 82, W - 464, 18);
     _vendorLabel.font = [NSFont systemFontOfSize:13];
     _vendorLabel.textColor = [NSColor secondaryLabelColor];
     _vendorLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _vendorLabel.selectable = YES;
-    _vendorLabel.autoresizingMask = NSViewMinYMargin;
+    _vendorLabel.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
     [c addSubview:_vendorLabel];
 
     _nameLabel = [NSTextField labelWithString:@"No plugin or file loaded"];
-    _nameLabel.frame = NSMakeRect(20, H - 60, 570, 24);
+    _nameLabel.frame = NSMakeRect(20, H - 60, W - 464, 24);
     _nameLabel.font = [NSFont boldSystemFontOfSize:17];
     _nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _nameLabel.selectable = YES;
-    _nameLabel.autoresizingMask = NSViewMinYMargin;
+    _nameLabel.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
     [c addSubview:_nameLabel];
 
     _idLabel = [NSTextField labelWithString:@""];
@@ -3503,26 +3503,32 @@ static std::string scLearnLabel(const std::string& n, std::string& band) {
 
 // ---------- Help line (between "Open plugin GUI" and the undo buttons) ----------
 
-static NSString* const kHelpDefault = @"Move the mouse over a button, a field or a table column to see what it does. The ? button turns this help off.";
+static NSString* const kHelpDefault = @"Move the mouse over a button, a field or a table column to see what it does. You can turn this help off in Settings.";
 
 - (void)setHelpText:(NSString*)t {
     if (!_helpLabel) return;
-    if (t == nil) t = @"";
+    if (t == nil || !_helpOn) t = @"";
     if ([t isEqualToString:_helpLast]) return;
     _helpLast = t;
     _helpLabel.stringValue = t;
-    NSRect b = _helpLabel.superview.bounds;
-    NSRect f = NSMakeRect(6, 0, MAX(10.0, b.size.width - 12), b.size.height);
-    CGFloat h = 0;
-    if (t.length > 0) {
-        NSRect r = [t boundingRectWithSize:NSMakeSize(f.size.width - 12, 1000)
-                                   options:NSStringDrawingUsesLineFragmentOrigin
-                                attributes:@{ NSFontAttributeName: _helpLabel.font }];
-        h = MIN(ceil(r.size.height), b.size.height);
-    }
-    f.origin.y = b.size.height - h - 4;                       // the text always starts at the top line
-    f.size.height = h;
-    _helpLabel.frame = f;
+    [self layoutStatusBox];
+}
+
+// The toolbar's field: the status on the top line and, when help is on, the help text under it (two lines at most).
+- (void)layoutStatusBox {
+    if (!_statusBox) return;
+    if (_helpLabel && _helpLabel.superview != _statusBox) [_statusBox addSubview:_helpLabel];
+    const CGFloat w = _statusBox.bounds.size.width, h = _statusBox.bounds.size.height;
+    const BOOL hasHelp = _helpOn && _helpLabel.stringValue.length > 0;
+    _helpLabel.hidden = !hasHelp;
+    if (!hasHelp) { _status.frame = NSMakeRect(12, floor((h - 16) / 2), MAX(10.0, w - 24), 16); return; }
+    const NSRect r = [_helpLabel.stringValue boundingRectWithSize:NSMakeSize(MAX(10.0, w - 24), 1000)
+                                                          options:NSStringDrawingUsesLineFragmentOrigin
+                                                       attributes:@{ NSFontAttributeName: _helpLabel.font }];
+    const CGFloat hh = MIN(ceil(r.size.height), 28.0);
+    const CGFloat sy = h - 5 - 16;
+    _status.frame = NSMakeRect(12, sy, MAX(10.0, w - 24), 16);
+    _helpLabel.frame = NSMakeRect(12, MAX(2.0, sy - 1 - hh), MAX(10.0, w - 24), hh);
 }
 
 - (NSString*)helpForColumnId:(NSString*)ident {
@@ -3554,7 +3560,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     NSView* hit = [cv hitTest:[cv.superview convertPoint:pw fromView:nil]];
     NSString* text = nil;
     for (NSView* v = hit; v && !text; v = v.superview) {
-        if (v == _helpLabel || v == _helpLabel.superview.superview) return;   // over the help box itself: keep the text
+        if (v == _statusBox) return;                                          // over the status/help field itself: keep the text
         if (v == _table || (_table.headerView && v == _table.headerView)) {
             NSView* tv = (v == _table) ? (NSView*)_table : (NSView*)_table.headerView;
             NSPoint pt = [tv convertPoint:pw fromView:nil];
@@ -3689,7 +3695,7 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
 // The editor keeps its natural size (LW x H) and follows the window through the autoresizing masks of its views.
 // The toolbar and the sidebar have a fixed size and are laid out for real.
 - (void)scaleLayoutW:(CGFloat)LW H:(CGFloat)H in:(NSView*)c {
-    const CGFloat SB = 196, TB = 52;                                      // sidebar width, toolbar height
+    const CGFloat SB = 196, TB = 60;                                      // sidebar width, toolbar height
     NSView* root = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, LW, H)];
     root.autoresizesSubviews = YES;
     root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -3722,11 +3728,12 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
     _pageTitle.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
     _pageTitle.textColor = SC_TEXT;
     [_toolbar addSubview:_pageTitle];
-    _statusBox = [[SCCardView alloc] initWithFrame:NSMakeRect(250, 7, 500, 38)];
+    _statusBox = [[SCCardView alloc] initWithFrame:NSMakeRect(250, 6, 500, 48)];
     _statusBox.radius = 9;
     [_toolbar addSubview:_statusBox];
     [_status removeFromSuperview];
     _status.alignment = NSTextAlignmentCenter;
+    _status.lineBreakMode = NSLineBreakByTruncatingTail;
     _status.font = [NSFont systemFontOfSize:12];
     _status.autoresizingMask = NSViewNotSizable;
     [_statusBox addSubview:_status];
@@ -3800,8 +3807,8 @@ static NSString* const kHelpDefault = @"Move the mouse over a button, a field or
         x -= gaps[i];
     }
     const CGFloat bx = 250, bw = MAX(160.0, x - bx);
-    _statusBox.frame = NSMakeRect(bx, floor((b.size.height - 38) / 2), bw, 38);
-    _status.frame = NSMakeRect(12, 11, bw - 24, 16);
+    _statusBox.frame = NSMakeRect(bx, floor((b.size.height - 48) / 2), bw, 48);
+    [self layoutStatusBox];
     _pageTitle.frame = NSMakeRect(84, floor((b.size.height - 20) / 2), 160, 20);
 }
 
@@ -5361,26 +5368,13 @@ static NSWindow* sAboutWindow = nil;
         (void)disc;                                              // the "not affiliated" line is in About and the guide
     }
 
-    const CGFloat boxX = 600, boxW = (W - 448 - 12) - boxX;
-    NSBox* box = [[NSBox alloc] initWithFrame:NSMakeRect(boxX, H - 76, boxW, 52)];
-    box.boxType = NSBoxCustom;
-    box.borderType = NSLineBorder;
-    box.titlePosition = NSNoTitle;
-    box.cornerRadius = 5;
-    box.borderColor = [NSColor separatorColor];
-    box.fillColor = [NSColor controlBackgroundColor];
-    box.contentViewMargins = NSZeroSize;
-    box.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-    [c addSubview:box];
-
-    _helpLabel = [NSTextField wrappingLabelWithString:@""];
+    _helpLabel = [NSTextField wrappingLabelWithString:@""];          // lives in the toolbar's status field (layoutStatusBox)
     _helpLabel.font = [NSFont systemFontOfSize:11];
-    _helpLabel.textColor = [NSColor labelColor];
+    _helpLabel.textColor = SC_SECOND;
+    _helpLabel.alignment = NSTextAlignmentCenter;
     _helpLabel.selectable = NO;
-    _helpLabel.maximumNumberOfLines = 3;
-    _helpLabel.lineBreakMode = NSLineBreakByWordWrapping;
-    _helpLabel.autoresizingMask = NSViewWidthSizable;
-    [box.contentView addSubview:_helpLabel];
+    _helpLabel.maximumNumberOfLines = 2;
+    _helpLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [self setHelpText:_helpOn ? kHelpDefault : @""];
 
     void (^reg)(id, NSString*) = ^(id v, NSString* t) { if (v) [self->_helpTexts setObject:t forKey:v]; };
