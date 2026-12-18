@@ -8932,6 +8932,7 @@ static NSWindow* sAboutWindow = nil;
         [self setStatusText:[NSString stringWithFormat:@"Error: could not save file (%@)", werr.localizedDescription]];
         return;
     }
+    const BOOL firstSave = (_filePath == nil);                  // a new map (made from a plugin) is saved for the first time
     _filePath = target;
     _savedSnapshot = text;
     _hasSnapshot = YES;
@@ -8948,7 +8949,10 @@ static NSWindow* sAboutWindow = nil;
            (unsigned long)longCount, longCount == 1 ? @" is" : @"s are", (unsigned long)kMaxDisplayNameChars]
         : @"";
     [self setStatusText:[NSString stringWithFormat:@"Saved: %@%@", target, longNote]];
-    [self reloadPluginList];                                    // the new map gives its plugin a tick
+    if (firstSave && _plMode && _page == 1) {                   // the saved map is a map now: show the Maps list, with this map highlighted
+        [self setPluginMode:NO];
+        _plList.ignoreBefore = [NSProcessInfo processInfo].systemUptime;
+    } else [self reloadPluginList];                             // the new map gives its plugin a tick
 }
 
 @end

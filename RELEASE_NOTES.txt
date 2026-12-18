@@ -23,6 +23,7 @@ SCmapper release notes
 - The check report only names the files that have problems; the files that are fine are only counted.
 - Choosing a plugin in the Plugins list no longer jumps to the Maps list. The list stays, the open plugin is highlighted,
   and the status line says if maps for that plugin already exist.
+- When a new map made from a plugin is saved for the first time, the list switches to Maps with the saved map highlighted.
 
 1.0.1 - 12 December 2026
 ----------------------------
