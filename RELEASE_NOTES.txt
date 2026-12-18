@@ -1,7 +1,7 @@
 SCmapper release notes
 ======================
 
-1.1.0 - (not released yet; the date is added when the zip is built)
+1.1.0 - 18 December 2026
 ----------------------------
 - "Find in Finder..." (Plugins page) and File > Open Plugin... (Cmd+O) are gone. Console 1 only reads plugins in the
   VST3 folder, so a map for a plugin anywhere else could never be loaded. Plugins are chosen from the list.
