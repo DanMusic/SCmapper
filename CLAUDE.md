@@ -7,7 +7,7 @@ Read the user's rules in the Claude Project "Music" first. Everything inside the
 - main.mm, CMakeLists.txt, rebuild.sh (builds into ~/Programmer and dist/), package.sh (ad-hoc signed zip), VERSION, BUILD (git-ignored).
 - patches/ is git-ignored: apply_*.py scripts used to change main.mm (exact-once anchors, brace-balance check).
 - Build workspace ~/SCmapper holds vst3sdk v3.8.1_build_84 (MIT). Never commit the SDK.
-- Public repo: https://github.com/Danmusic/SCmapper (branch main). Full old history is local on branch master.
+- Public repo: https://github.com/DanMusic/SCmapper (branch main). Full old history is local on branch master.
 
 ## Still open (18/12 evening)
 - 1.1.0 was RELEASED on 18/12 2026 (commit 65a5d2f, tag v1.1.0, GitHub Release with dist/SCmapper-1.1.0.zip) with patches/release_110.sh. The website text for 1.1.0 was written in the chat (fixed form: short intro, How it works, Features, Requirements, Please note) and is Dan's to put on the site.
